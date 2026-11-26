@@ -410,9 +410,14 @@ int slicer_paint_stroke_begin(SlicerHandle handle);
 // sphere = 1 paints everything within the radius, 0 only facing triangles.
 int slicer_paint_brush(SlicerHandle handle, int facet, const float* point, const float* previous,
                        const float* camera, float radius, int state, int sphere);
-// Fills the surface around point: smart = 1 stops at edges sharper than
-// angle_deg; 0 fills the connected area of one existing colour.
-int slicer_paint_fill(SlicerHandle handle, int facet, const float* point, int state, float angle_deg, int smart);
+// Which edges a fill stops at.
+#define SLICER_FILL_EDGES_SHARP   0  // any edge sharper than angle_deg
+#define SLICER_FILL_EDGES_INWARD  1  // inward (concave) edges only: raised text
+#define SLICER_FILL_EDGES_OUTWARD 2  // outward (convex) edges only: engraved text
+// Fills the surface around point: smart = 1 crosses existing colours; 0 keeps
+// to the connected area of the colour under the tap. Both stop at `edges`
+// sharper than angle_deg.
+int slicer_paint_fill(SlicerHandle handle, int facet, const float* point, int state, float angle_deg, int smart, int edges);
 int slicer_paint_clear(SlicerHandle handle);
 // Undo (redo = 0) or redo (1) a stroke. Returns 1 if there was nothing to do.
 // Only the last SLICER_PAINT_UNDO_LIMIT strokes can be undone.

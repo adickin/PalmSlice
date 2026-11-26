@@ -21,6 +21,7 @@
 #include <limits>
 #include <vector>
 #include <array>
+#include <queue>
 
 // ── libslic3r core ────────────────────────────────────────────────────────────
 #include <libslic3r/libslic3r.h>
@@ -52,6 +53,66 @@
 #include <boost/algorithm/string/predicate.hpp>
 
 // ── Paint session ─────────────────────────────────────────────────────────────
+// TriangleSelector plus a fill that tells inward (concave) edges from outward
+// (convex) ones, so one tap takes a whole raised letter (top and walls, not
+// the base it stands on) or the walls and floor of engraved text.
+class FeatureSelector : public Slic3r::TriangleSelector {
+public:
+    using Slic3r::TriangleSelector::TriangleSelector;
+
+    // edges: SLICER_FILL_EDGES_INWARD stops at inward edges sharper than
+    // angle_deg and crosses every outward one; _OUTWARD the reverse.
+    // same_colour = 1 keeps to the colour under the tap (like bucket fill).
+    void feature_fill_select(const Slic3r::Vec3f& hit, int facet_start, float angle_deg, int edges, bool same_colour) {
+        const int start = select_unsplit_triangle(hit, facet_start);
+        seed_fill_unselect_all_triangles();
+        if (start < 0) return;
+        const auto start_state = m_triangles[start].get_state();
+        const float limit = float(std::cos(double(angle_deg) * M_PI / 180.0)) - float(EPSILON);
+        auto [neighbors, propagated] = precompute_all_neighbors();
+        std::vector<bool> visited(m_triangles.size(), false);
+        std::queue<int> queue;
+        queue.push(start);
+        visited[size_t(start)] = true;
+        while (!queue.empty()) {
+            const int cur = queue.front();
+            queue.pop();
+            m_triangles[cur].select_by_seed_fill();
+            const auto& v = m_triangles[cur].verts_idxs;
+            std::vector<int> touching;
+            append_touching_subtriangles(neighbors[cur](0), v[1], v[0], touching);
+            append_touching_subtriangles(neighbors[cur](1), v[2], v[1], touching);
+            append_touching_subtriangles(neighbors[cur](2), v[0], v[2], touching);
+            for (int n : propagated[cur])
+                if (n >= 0 && !m_triangles[n].is_split()) touching.push_back(n);
+            for (int n : touching) {
+                if (n < 0 || visited[size_t(n)] || m_triangles[n].is_split()) continue;
+                if (same_colour && m_triangles[n].get_state() != start_state) continue;
+                if (blocked(cur, n, limit, edges)) continue;
+                visited[size_t(n)] = true;
+                queue.push(n);
+            }
+        }
+    }
+
+private:
+    bool blocked(int cur, int n, float limit, int edges) const {
+        const Slic3r::Vec3f& nc = m_face_normals[m_triangles[cur].source_triangle];
+        const Slic3r::Vec3f& nn = m_face_normals[m_triangles[n].source_triangle];
+        if (nc.dot(nn) >= limit) return false;  // a gentle edge: always cross
+        // Which side of cur's plane the neighbour's far corner lies on: below
+        // (behind the surface) means the edge bends outward.
+        const Slic3r::Vec3f& p = m_vertices[m_triangles[cur].verts_idxs[0]].v;
+        float d = 0.f;
+        for (int k : m_triangles[n].verts_idxs) {
+            const float dk = nc.dot(m_vertices[k].v - p);
+            if (std::abs(dk) > std::abs(d)) d = dk;
+        }
+        const bool outward = d < 0.f;
+        return edges == SLICER_FILL_EDGES_INWARD ? !outward : outward;
+    }
+};
+
 // Colour painting on one printable volume of an imported object (its native
 // 3MF). States are PalmSlice tool numbers (0 = the part's own tool).
 struct PaintSession {
@@ -59,7 +120,7 @@ struct PaintSession {
     Slic3r::ModelVolume* volume = nullptr;
     Slic3r::Transform3d trafo = Slic3r::Transform3d::Identity();  // volume mesh → display frame
     int layer = SLICER_PAINT_COLOUR;
-    std::unique_ptr<Slic3r::TriangleSelector> selector;
+    std::unique_ptr<FeatureSelector> selector;
     std::vector<Slic3r::TriangleSelector::TriangleSplittingData> undo, redo;
     std::vector<float> vertices;                           // display mesh, 9 floats per triangle
     std::vector<unsigned char> states;                     // state per triangle
@@ -1797,7 +1858,7 @@ int slicer_paint_begin_layer(SlicerHandle handle, const char* path, int volume, 
         s->trafo = obj->instances.empty() ? s->volume->get_matrix()
                                           : obj->instances.front()->get_matrix() * s->volume->get_matrix();
         s->layer = layer;
-        s->selector = std::make_unique<Slic3r::TriangleSelector>(s->volume->mesh());
+        s->selector = std::make_unique<FeatureSelector>(s->volume->mesh());
         const auto& data = paint_facets(*s).get_data();
         s->selector->deserialize(data);
         s->seen_states = data.used_states;
@@ -1844,7 +1905,7 @@ int slicer_paint_brush(SlicerHandle handle, int facet, const float* point, const
     }
 }
 
-int slicer_paint_fill(SlicerHandle handle, int facet, const float* point, int state, float angle_deg, int smart) {
+int slicer_paint_fill(SlicerHandle handle, int facet, const float* point, int state, float angle_deg, int smart, int edges) {
     auto ctx = CTX(handle);
     auto s = paint_session(ctx);
     if (!s || !point) return -1;
@@ -1856,7 +1917,9 @@ int slicer_paint_fill(SlicerHandle handle, int facet, const float* point, int st
         const Slic3r::Vec3f hit = to_volume(*s, point[0], point[1], point[2]);
         Slic3r::Transform3d no_translate = s->trafo;
         no_translate.translation() = Slic3r::Vec3d::Zero();
-        if (smart)
+        if (edges == SLICER_FILL_EDGES_INWARD || edges == SLICER_FILL_EDGES_OUTWARD)
+            s->selector->feature_fill_select(hit, facet, angle_deg, edges, !smart);
+        else if (smart)
             s->selector->seed_fill_select_triangles(hit, facet, no_translate, TS::ClippingPlane(), angle_deg);
         else
             s->selector->bucket_fill_select_triangles(hit, facet, TS::ClippingPlane(), angle_deg, /*propagate=*/true);

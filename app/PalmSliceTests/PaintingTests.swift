@@ -27,6 +27,32 @@ final class PaintingTests: XCTestCase {
         XCTAssertTrue(vertices.allSatisfy { $0 > -0.001 && $0 < 20.001 })
     }
 
+    /// Edge-aware fills on a 4×4 block raised 3 mm off a 20×20 plate (one
+    /// mesh): facets 0–1 block top, 2–9 block walls, 10–17 plate top.
+    func testFillStopsAtInwardOrOutwardEdges() throws {
+        let stl = fixtures.appendingPathComponent("raised_block.stl")
+        let native = try XCTUnwrap(importModelFile(at: stl, outputDir: scratchDir().appendingPathComponent(UUID().uuidString)).objects.first?.nativeURL)
+        guard let h = slicer_create() else { return XCTFail("slicer_create") }
+        defer { slicer_destroy(h) }
+        XCTAssertEqual(slicer_paint_begin(h, native.path, 0), 0, String(cString: slicer_last_error(h)))
+
+        func fill(_ facet: Int32, _ p: [Float], smart: Int32, _ edges: Int32) -> Int32 {
+            XCTAssertEqual(slicer_paint_clear(h), 0)
+            XCTAssertEqual(slicer_paint_stroke_begin(h), 0)
+            XCTAssertEqual(slicer_paint_fill(h, facet, p, 2, 30, smart, edges), 0, String(cString: slicer_last_error(h)))
+            return slicer_paint_mesh_update(h)
+        }
+        for smart: Int32 in [0, 1] {
+            // Any edge: just the block's top.
+            XCTAssertEqual(fill(0, [10, 10, 5], smart: smart, SLICER_FILL_EDGES_SHARP), 2)
+            // Raised: top and walls, not the plate.
+            XCTAssertEqual(fill(0, [10, 10, 5], smart: smart, SLICER_FILL_EDGES_INWARD), 10)
+            // Engraved, from the plate: plate top and the block's walls (seen
+            // from the plate they're a cut's walls), stopping at both rims.
+            XCTAssertEqual(fill(10, [10, 2, 2], smart: smart, SLICER_FILL_EDGES_OUTWARD), 16)
+        }
+    }
+
     /// Support and seam painting: only enforce / block states, saved into the
     /// native 3MF on their own layers (colour paint untouched), reported on
     /// import, and the object still slices with supports on.
@@ -51,7 +77,7 @@ final class PaintingTests: XCTestCase {
         XCTAssertEqual(slicer_paint_begin_layer(h, seamSaved.path, 0, SLICER_PAINT_SUPPORTS), 0)
         XCTAssertEqual(slicer_paint_mesh_update(h), 0, "seam paint isn't on the supports layer")
         XCTAssertEqual(slicer_paint_stroke_begin(h), 0)
-        XCTAssertEqual(slicer_paint_fill(h, 4, [4, -10, 5], SLICER_PAINT_BLOCK, 30, 1), 0, String(cString: slicer_last_error(h)))
+        XCTAssertEqual(slicer_paint_fill(h, 4, [4, -10, 5], SLICER_PAINT_BLOCK, 30, 1, SLICER_FILL_EDGES_SHARP), 0, String(cString: slicer_last_error(h)))
         let saved = dir.appendingPathComponent("painted.3mf")
         XCTAssertEqual(slicer_paint_end(h, saved.path), 0)
 
@@ -115,7 +141,7 @@ final class PaintingTests: XCTestCase {
 
         // Fill the whole side of the tower with tool 3 (smart fill stops at the cube's edges).
         XCTAssertEqual(slicer_paint_stroke_begin(h), 0)
-        XCTAssertEqual(slicer_paint_fill(h, 4, [4, -10, 5], 3, 30, 1), 0, String(cString: slicer_last_error(h)))
+        XCTAssertEqual(slicer_paint_fill(h, 4, [4, -10, 5], 3, 30, 1, SLICER_FILL_EDGES_SHARP), 0, String(cString: slicer_last_error(h)))
         XCTAssertEqual(slicer_paint_used_tools(h, &used, 8), 2)
 
         let saved = dir.appendingPathComponent("painted.3mf")

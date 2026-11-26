@@ -71,6 +71,35 @@ final class PaintController: ObservableObject {
     @Published var radius: Float = 3
     /// Paints through the model (everything within the radius), not just facing triangles.
     @Published var sphere = false
+    /// Fills stop at edges sharper than this, degrees (OrcaSlicer's default is 30).
+    @Published var fillAngle: Float = 30
+    /// Which sharp edges stop a fill.
+    enum FillEdges: Int32, CaseIterable, Identifiable {
+        case sharp = 0, raised = 1, engraved = 2  // SLICER_FILL_EDGES_*
+        var id: Int32 { rawValue }
+        var label: String {
+            switch self {
+            case .sharp: return "Any Edge"
+            case .raised: return "Raised Text"
+            case .engraved: return "Engraved Text"
+            }
+        }
+        var icon: String {
+            switch self {
+            case .sharp: return "square.on.square.dashed"
+            case .raised: return "textformat"
+            case .engraved: return "character.textbox"
+            }
+        }
+        var hint: String {
+            switch self {
+            case .sharp: return "Stops at every sharp edge"
+            case .raised: return "Stops only where a wall meets the surface below it, so one tap takes a whole raised letter"
+            case .engraved: return "Stops only at the rim of a cut, so one tap takes the walls and floor of engraved text"
+            }
+        }
+    }
+    @Published var fillEdges: FillEdges = .sharp
     @Published private(set) var canUndo = false
     @Published private(set) var canRedo = false
     @Published var errorMessage: String?
@@ -182,8 +211,8 @@ final class PaintController: ObservableObject {
             lastPoint = point
         case .smartFill, .fill:
             guard first else { return }
-            result = slicer_paint_fill(handle, Int32(facet), p, Int32(tool), mode == .smartFill ? 30 : 90,
-                                       mode == .smartFill ? 1 : 0)
+            result = slicer_paint_fill(handle, Int32(facet), p, Int32(tool), fillAngle,
+                                       mode == .smartFill ? 1 : 0, fillEdges.rawValue)
         }
         if result != 0 { errorMessage = String(cString: slicer_last_error(handle)); return }
         changed = true

@@ -52,6 +52,30 @@ struct PaintToolbar: View {
                         .font(.caption)
                         .accessibilityHint("Paints everything within the brush, not just the surface facing you")
                 }
+            } else {
+                HStack(spacing: 8) {
+                    Image(systemName: "angle").foregroundStyle(.secondary)
+                    Slider(value: $controller.fillAngle, in: 0...90, step: 1)
+                        .accessibilityLabel("Edge angle")
+                        .accessibilityHint("The fill stops at edges sharper than this")
+                    Text(String(format: "%.0f°", controller.fillAngle))
+                        .font(.caption.monospacedDigit()).frame(width: 36, alignment: .trailing)
+                    Menu {
+                        Picker("Stop At", selection: $controller.fillEdges) {
+                            ForEach(PaintController.FillEdges.allCases) { e in
+                                Label(e.label, systemImage: e.icon).tag(e)
+                            }
+                        }
+                    } label: {
+                        Label(controller.fillEdges.label, systemImage: controller.fillEdges.icon)
+                            .labelStyle(.iconOnly)
+                            .padding(6)
+                            .background(controller.fillEdges == .sharp ? Color.clear : Color.accentColor.opacity(0.2),
+                                        in: RoundedRectangle(cornerRadius: 6))
+                    }
+                    .accessibilityLabel("Fill stops at: \(controller.fillEdges.label)")
+                    .accessibilityHint(controller.fillEdges.hint)
+                }
             }
             HStack(spacing: 14) {
                 Button { controller.undo() } label: { Image(systemName: "arrow.uturn.backward") }

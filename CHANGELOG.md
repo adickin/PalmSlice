@@ -2,6 +2,11 @@
 
 All notable changes to PalmSlice, harvested from [PROGRESS.md](PROGRESS.md) and commit history. Dates reflect when a feature was completed, not necessarily committed. Entries are grouped by date, most recent first.
 
+## 2026-11-25
+
+- **Fill edge angle and text-aware fills.** Fill and Smart Fill show an edge-angle slider (default 30°, as in OrcaSlicer) and a "stop at" menu: **Any Edge**, **Raised Text** (stops only at inward edges, so one tap takes a raised letter's top and walls but not the surface under it) or **Engraved Text** (stops only at outward edges: a cut's walls and floor). `slicer_paint_fill` takes an `edges` argument (`SLICER_FILL_EDGES_*`)
+- Fix: Fill (bucket fill) used a 90° angle that never stopped at an edge, so on an unpainted model it always filled the whole object
+
 ## 2026-11-22
 
 - Fix: G-code thumbnails (shown on the printer's screen, e.g. the Snapmaker U1) left out colour painting, so a painted multi-colour model showed in its parts' colours only. They now draw the paint, as the 3D view does
