@@ -2,8 +2,28 @@
 
 All notable changes to PalmSlice, harvested from [PROGRESS.md](PROGRESS.md) and commit history. Dates reflect when a feature was completed, not necessarily committed. Entries are grouped by date, most recent first.
 
+## 2026-11-22
+
+- Fix: G-code thumbnails (shown on the printer's screen, e.g. the Snapmaker U1) left out colour painting, so a painted multi-colour model showed in its parts' colours only. They now draw the paint, as the 3D view does
+
+## 2026-11-20
+
+- **Projects and folders.** The PalmSlice folder in the Files app now holds only `Projects/` and `Models/`; the app's profile files moved out of sight to Application Support (once, never overwriting; stale files from old versions kept in `Profiles/Legacy`). A new **Project** row on the main panel opens an in-app browser of Projects: make folders to organise things, and **projects**, folders with a `.palmslice` setup recording the printer, quality and each tool's material. Opening a project restores that setup, reusing your profiles where the settings match and adding the project's copies where they don't (so a project still opens after a profile is edited or deleted, or on another device). Rename, delete and share files and folders; tap a model file to load it onto the plate
+- **Export → Save to PalmSlice**: saves the G-code into the open project (or Projects), or any folder you pick, and records the setup it was sliced with. **Also Save Plate (.3mf)** is optional and off by default. Asks before replacing a file, or keeps both as "name (2)". Save to Files and Add Model now open in the project's folder (Add Model: else `Models/`)
+- DEBUG launch hooks: `PALMSLICE_DEBUG_PROJECT=<path under Projects>` opens or creates a project; `PALMSLICE_DEBUG_SCREEN=projects` / `export` (with `SLICE=1`). Launch hooks now wait for the stores to load (a printer added by `PALMSLICE_DEBUG_PRINTER` was lost when the list loaded empty)
+
+- **Full printer library in the printer picker.** Every OrcaSlicer printer (~1,000, grouped by vendor and searchable) is listed under Printer Library, not just 14 seeded built-ins. The first time you pick an untested printer, a warning explains that its settings come from the library as-is and asks you to watch the start of your first few prints. Printers you slice with move to a **Recently Used** section at the top, most recent first. A new install starts with no printers: the picker asks you to choose yours from the library (or define your own), and the main screen shows "No Printer Selected" until you do. On upgrade, seeded built-in printers you never selected or changed are removed (they're still in the library), and the selected printer counts as used
+- Profiles specific to one setup are no longer built in: the eSUN PLA-LW material and the Lightweight LW-PLA and 3DLabPrint RC Plane qualities. Existing copies stay as ordinary profiles; standalone `.ini` copies are in `extra-profiles/` to AirDrop or download and import. Slice-editor help text no longer uses 3DLabPrint planes as its example
+
 ## 2026-11-15
 
+- Builds 1.0 (13) and 1.0 (14) to TestFlight / App Store Connect
+- **App Store screenshots and listing.** iPhone 6.9" and iPad 13" screenshots in `images/appstore/`, of original models from `scripts/fixtures/make_screenshot_models.py`; `APP_STORE_LISTING.md` rewritten for the OrcaSlicer engine, multi-colour, painting and Moonraker; `PRIVACY.md` mentions Moonraker uploads
+- **Shaded layer preview.** Preview lines are lit by their direction, so walls coloured by filament show the model's shape instead of a flat silhouette
+- Fix: on iPad the paint toolbar ran under both side panels, hiding Done; it now stays between them
+- Fix: model chips scrolled under the tool buttons on iPhone; chips no longer show ".stl" / ".3mf", which wrapped onto its own line
+- Fix: number fields showed "-0.00" for a value just below zero
+- DEBUG launch hooks for screenshots: several models in `PALMSLICE_DEBUG_STL` ("|"), `POS` per model (";"), `ZOOM`, `COLLAPSE`, `LAYER`, `FEATURES`; `TOOL_COLOURS` now colours newly created materials
 - **Support filament pickers.** On printers with more than one tool, the slice profile's Support section picks the tool for the support base / raft (`support_filament`) and for the interface (`support_interface_filament`), "Default" using whichever tool is already loaded on the layer, plus "Keep Interface Filament out of Base" (`support_interface_not_for_body`)
 
 ## 2026-11-14 (later)

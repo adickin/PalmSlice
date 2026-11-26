@@ -75,7 +75,7 @@ final class MaterialProfileStore: ObservableObject {
     private let directory: URL
     private let defaults: UserDefaults
 
-    init(directory: URL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0],
+    init(directory: URL = AppFolders.settings,
          defaults: UserDefaults = .standard) {
         self.directory = directory
         self.defaults = defaults
@@ -210,4 +210,8 @@ final class MaterialProfileStore: ObservableObject {
     func select(id: UUID) {
         selectedProfileId = id
     }
+
+    /// A user material as stored (changes only), for copying into a project.
+    func stored(_ id: UUID) -> MaterialProfile? { custom.first { $0.id == id } }
+    var storedProfiles: [MaterialProfile] { custom }
 }

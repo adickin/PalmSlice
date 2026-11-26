@@ -42,7 +42,7 @@ private struct DebugScreenHost: View {
         case .printerEditor:
             PrinterProfileEditorView(mode: .edit, profile: profileStore.selectedProfile ?? PrinterProfile())
         case .printerLibrary:
-            PresetPickerView(type: .printer, printerPreset: nil) { _ in }
+            ProfilePickerView()
         case .printPresets:
             PresetPickerView(type: .print, printerPreset: profileStore.selectedProfile?.systemPreset) { _ in }
         }

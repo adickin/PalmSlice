@@ -41,7 +41,7 @@ enum ProfileFile {
     static func unreadableMessage(_ what: String, backup: URL?) -> String {
         if let backup {
             return "Your saved \(what) couldn't be read, so the defaults were loaded. " +
-                "The old file was kept as \(backup.lastPathComponent) in the app's Documents folder."
+                "The old file was kept as \(backup.lastPathComponent)."
         }
         return "Your saved \(what) couldn't be read, so the defaults were loaded."
     }

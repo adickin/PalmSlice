@@ -28,7 +28,11 @@ struct FloatField: View {
         .onChange(of: value) { v in if !editing { text = render(v) } }
     }
 
-    private func render(_ v: Float) -> String { String(format: fmt, v) }
+    private func render(_ v: Float) -> String {
+        let s = String(format: fmt, v)
+        // A value that rounds to zero reads "0.00", not "-0.00".
+        return s.hasPrefix("-") && Double(s) == 0 ? String(s.dropFirst()) : s
+    }
 
     private func commit() {
         let s = text.replacingOccurrences(of: ",", with: ".")
@@ -201,7 +205,7 @@ struct TransformPanelView: View {
         Button(action: action) {
             Text(title)
                 .lineLimit(1)
-                .minimumScaleFactor(0.75)
+                .minimumScaleFactor(0.6)
                 .frame(maxWidth: .infinity)
         }
         .buttonStyle(.bordered)

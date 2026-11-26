@@ -1,12 +1,12 @@
-# PalmSlice — App Store Connect Listing Draft
+# PalmSlice — App Store Connect Listing
 
-Copy/paste material for App Store Connect. Screenshots are the one item that
-can't be drafted here — see the bottom of this file.
+Copy/paste material for App Store Connect. Screenshots are in
+[`images/appstore/`](images/appstore) (see the bottom of this file).
 
 ## App Information
 
 - **Name:** PalmSlice
-- **Subtitle (30 chars max):** On-device 3D print slicer
+- **Subtitle (30 chars max):** 3D print slicer in your pocket
 - **Primary category:** Utilities (alternative: Graphics & Design)
 - **Secondary category:** Productivity
 - **Bundle ID:** `com.adickin.PalmSlice`
@@ -17,46 +17,65 @@ can't be drafted here — see the bottom of this file.
 
 ## Promotional Text (170 chars max)
 
-Slice STL and 3MF files into printer-ready G-code right on your iPhone or iPad. No account, no cloud — slicing runs on your device. Send G-code straight to OctoPrint.
+Slice STL and 3MF models into G-code on your iPhone or iPad, powered by the OrcaSlicer engine. Multi-colour printing, 900+ printer profiles. No account, no cloud.
 
 ## Description
 
-PalmSlice is a 3D printing slicer that runs entirely on your iPhone or iPad. Open an STL, 3MF, OBJ or AMF model, position it on a virtual build plate, slice it, preview every layer, and export G-code to your printer — without a computer.
+PalmSlice is a full 3D printing slicer that runs entirely on your iPhone or iPad. Open a model, arrange it on the build plate, slice it, check every layer, and send the G-code to your printer, all without a computer.
 
-Under the hood it uses libslic3r, the same slicing engine that powers PrusaSlicer.
+It's built on libslic3r from OrcaSlicer, the same slicing engine desktop users rely on, so your prints come out the way they would from the desktop app.
 
 SLICE ANYWHERE
-• Import STL, 3MF, OBJ and AMF files from the Files app or by drag and drop
-• 3MF projects keep their per-part settings, and can become profiles in one tap
-• Slice on-device — no cloud, no account, no internet connection needed
-• Preview the sliced model layer by layer before you export
-• Rename and export G-code to Files, AirDrop, or anywhere via the share sheet
-• Upload directly to OctoPrint — pick a folder or create a new one
+• Open STL, 3MF, OBJ and AMF files from Files, or drag them in
+• Slicing runs on your device: no cloud, no account, no internet needed
+• Preview the sliced print layer by layer, coloured by feature or by filament
+• See print time, filament use, filament changes and cost before you print
+• Save G-code into your projects, to Files, AirDrop it, or upload it to OctoPrint or Moonraker (Klipper) and start the print
 
-PLACE AND ADJUST MODELS
-• Move, rotate, and scale with on-screen 3D gizmos or type exact values
-• Lay Flat, Drop to Bed, Center, and Fit to Bed helpers
-• Load several models at once, with collision and out-of-bounds highlighting
-• Size warnings when a model looks like it was exported in the wrong units
+MULTI-COLOUR AND MULTI-MATERIAL
+• Assign a filament to each model, part or modifier
+• Paint colours straight onto a model with your finger or Apple Pencil
+• Change colour by height, paint where supports and seams go
+• Pick the filament for supports and support interfaces
+• Wipe tower you can drag into place, and ooze prevention for tool changers
+
+ARRANGE THE PLATE
+• Drag models around the bed with a finger
+• Rotate, scale, Lay Flat and Auto-Orient, or type exact sizes in mm
+• Duplicate a model, or fill the plate with as many copies as fit
+• Overlapping and off-bed models are highlighted before you slice
+• Add box, cylinder and sphere modifiers to change settings in one region
 
 PROFILES FOR YOUR PRINTER
-• Built-in printer profiles imported from PrusaSlicer's vendor library, including Creality, Prusa, Elegoo, Sovol, Anycubic, Artillery, and Voron models
-• Separate printer, material, and slicing profiles — create, edit, and reuse your own
-• Every setting available in an All Settings screen, with search and help text
+• 900+ printer profiles from 60+ brands, from OrcaSlicer's library: Bambu Lab, Prusa, Creality, Snapmaker, Elegoo, Anycubic, Sovol, Voron and more
+• Separate printer, filament and process profiles; edit them or make your own
+• Every OrcaSlicer setting is available in a searchable All Settings screen
+• 3MF projects bring their per-object settings, height ranges and variable layer heights with them
 • Import and export profiles as .ini files
-• Control layer height, walls, infill, supports, brim/skirt/raft, ironing, speeds, temperatures, retraction, and fan settings
+
+PROJECTS
+• Organise saved prints in folders, right in the app or in Files
+• A project remembers its printer, process and each tool's filament: open it and you're ready to slice
+• Optionally save the plate with the G-code to pick up where you left off
+
+DESIGNED FOR IPAD
+• Side panels for models and slicing, keyboard shortcuts, drag and drop
+• Apple Pencil support for painting and moving models
 
 PRIVATE BY DESIGN
-PalmSlice collects no data. No analytics, no accounts, no servers of ours. The only network connection is the optional OctoPrint upload to a server you set up.
+PalmSlice collects no data: no analytics, no accounts, no servers of ours. The only network connection is the optional upload to an OctoPrint or Moonraker server you set up.
 
-PROFILE NOTE
-Profiles other than the Creality Ender-3 S1 have not been print-tested and are marked "Untested" in the app. Please verify first layers and start/end G-code on your own printer.
+A NOTE ON PROFILES
+Printer profiles other than the Creality Ender-3 S1 have not been print-tested by the developer; the app warns you the first time you pick one. Watch the start of your first few prints, and check the first layer and start/end G-code on your own printer.
 
-PalmSlice is open-source software licensed under AGPL-3.0. Source code and licenses are linked from the in-app About screen.
+FOUND A BUG?
+Something not slicing right, or a printer profile that needs fixing? Open an issue at github.com/adickin/PalmSlice/issues with the model, printer and what went wrong, so it can be fixed in an update.
 
-## Keywords (100 chars max, comma-separated, no spaces)
+PalmSlice is open-source software licensed under AGPL-3.0. Source code and licences are linked from the in-app About screen.
 
-3d printing,slicer,gcode,stl,3mf,ender,creality,printer,fdm,3d print,layer preview,filament
+## Keywords (100 chars max, comma-separated, no spaces after commas)
+
+slicer,3d printing,gcode,stl,3mf,orcaslicer,bambu,creality,prusa,klipper,octoprint,filament,fdm
 
 ## What's New (Version 1.0)
 
@@ -64,7 +83,7 @@ First release.
 
 ## Age Rating
 
-Answer "None" to every content question (no objectionable content, no user-generated content, no web access, no purchases). Expected rating: **4+**.
+Answer "None" to every content question (no objectionable content, no user-generated content shared with others, no unrestricted web access, no purchases). Expected rating: **4+**.
 
 ## App Privacy ("nutrition label")
 
@@ -73,29 +92,37 @@ Answer "None" to every content question (no objectionable content, no user-gener
 
 ## Export Compliance
 
-`ITSAppUsesNonExemptEncryption = false` is already set in Info.plist — answer
-"No" if asked about encryption. (The OctoPrint upload uses only OS-provided
-HTTPS via URLSession, which is exempt.)
+`ITSAppUsesNonExemptEncryption = false` is already set in Info.plist. Answer
+"No" if asked about encryption (uploads use only the OS's HTTPS via URLSession,
+which is exempt).
 
 ## App Review Notes
 
-PalmSlice has no login. Network access is used only for the optional OctoPrint
-upload (Export → Set Up OctoPrint), which needs a user-run OctoPrint server on
-the local network; everything else works offline. To test: tap the + / import
-button, choose any `.stl` or `.3mf` file from Files (or use a sample), pick a printer and
-slice profile, then tap Slice, review the layer preview, and tap Export G-code.
+PalmSlice has no login. Network access is used only for the optional upload to
+an OctoPrint or Moonraker server (Export → set up a printer connection), which
+needs a server on the user's own network; everything else works offline.
+
+To test: tap Add (+) and choose any `.stl` or `.3mf` file from Files, pick a
+printer from the printer list, then tap Slice. Review the layer preview, open
+Filament Use & Cost, and tap Export G-code to save the file.
+
 The app is open source (AGPL-3.0): https://github.com/adickin/PalmSlice
 
-## Screenshots (still needed — manual)
+## Screenshots
 
-Apple requires at least one set; 6.9" (iPhone 16/17 Pro Max class, 1320×2868)
-is the required size, 6.5" and iPad sizes optional. Suggested shots:
+Taken in the simulator with DEBUG launch hooks (`PALMSLICE_DEBUG_*`, see
+`ContentView.swift`). The models are original, made by
+`scripts/fixtures/make_screenshot_models.py`. JPEG, no alpha.
 
-1. A model loaded on the build plate with the move gizmo showing
-2. Layer preview mid-slice with the layer slider
-3. The printer profile picker (shows Verified / Untested sections)
-4. The expanded settings panel with the Slice and Export buttons
-5. Transform panel with typed mm sizing
+**iPhone 6.9"** (1320 × 2868, iPhone 17 Pro Max), `images/appstore/iphone-6.9/`:
+1. `1-plate.jpg`: a four-colour rocket and a twisted vase on a Snapmaker U1
+2. `2-layer-preview.jpg`: layer preview coloured by filament
+3. `3-filaments.jpg`: the slice panel with four loaded filaments
+4. `4-paint.jpg`: colour painting
+5. `5-fill-plate.jpg`: Fill Plate with 22 rockets
+6. `6-slice-details.jpg`: time, filament and cost
 
-Capture from the simulator (`xcrun simctl io booted screenshot`) with an
-iPhone 16 Pro Max / 17 Pro Max destination, or from a device.
+**iPad 13"** (2064 × 2752, iPad Pro 13-inch M4), `images/appstore/ipad-13/`:
+1. `1-plate.jpg`, 2. `2-layer-preview.jpg`, 3. `3-paint.jpg`, 4. `4-fill-plate.jpg`
+
+App Store Connect scales these down for the smaller iPhone and iPad sizes.

@@ -24,6 +24,10 @@ struct PrinterProfile: Codable, Identifiable {
     // user defined from scratch.
     var systemPreset: String? = nil
 
+    // When this printer last sliced successfully; nil if never. Printers
+    // used to slice are listed first in the picker, most recent at the top.
+    var lastUsed: Date? = nil
+
     // MARK: Bed / Machine
     var bedX: Double = 220.0 { didSet { extraSettings["printable_area"] = nil } }  // mm (width)
     var bedY: Double = 220.0 { didSet { extraSettings["printable_area"] = nil } }  // mm (depth)
@@ -55,7 +59,7 @@ struct PrinterProfile: Codable, Identifiable {
     var extraSettings: [String: String] = [:]
 
     enum CodingKeys: String, CodingKey {
-        case id, name, verified, builtInKey, systemPreset
+        case id, name, verified, builtInKey, systemPreset, lastUsed
         case bedX, bedY, bedZ, buildPlateShape, originAtCenter, heatedBed, heatedBuildVolume
         case gcodeFlavor, startGCode, endGCode
         case printheadXMin, printheadYMin, printheadXMax, printheadYMax, gantryHeight
@@ -77,6 +81,7 @@ struct PrinterProfile: Codable, Identifiable {
         verified = try c.decodeIfPresent(Bool.self, forKey: .verified) ?? true
         builtInKey = try c.decodeIfPresent(String.self, forKey: .builtInKey)
         systemPreset = try c.decodeIfPresent(String.self, forKey: .systemPreset)
+        lastUsed = try c.decodeIfPresent(Date.self, forKey: .lastUsed)
 
         bedX = try c.decodeIfPresent(Double.self, forKey: .bedX) ?? 220.0
         bedY = try c.decodeIfPresent(Double.self, forKey: .bedY) ?? 220.0

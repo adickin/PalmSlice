@@ -37,7 +37,7 @@ final class SliceProfileStore: ObservableObject {
     private let directory: URL
     private let defaults: UserDefaults
 
-    init(directory: URL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0],
+    init(directory: URL = AppFolders.settings,
          defaults: UserDefaults = .standard) {
         self.directory = directory
         self.defaults = defaults
@@ -147,4 +147,8 @@ final class SliceProfileStore: ObservableObject {
     func select(id: UUID) {
         selectedProfileId = id
     }
+
+    /// A user quality as stored (changes only), for copying into a project.
+    func stored(_ id: UUID) -> SliceProfile? { custom.first { $0.id == id } }
+    var storedProfiles: [SliceProfile] { custom }
 }

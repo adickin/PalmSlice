@@ -62,7 +62,11 @@ struct GCodeSceneView: UIViewRepresentable {
         scene.rootNode.addChildNode(ambientNode)
 
         // Camera positioned to see the whole bed
-        let bedDiag = Float(sqrt(bedX * bedX + bedY * bedY)) / 100
+        var bedDiag = Float(sqrt(bedX * bedX + bedY * bedY)) / 100
+        #if DEBUG
+        // `PALMSLICE_DEBUG_ZOOM=0.6` starts the camera closer (screenshots).
+        if let zoom = ProcessInfo.processInfo.environment["PALMSLICE_DEBUG_ZOOM"].flatMap(Float.init) { bedDiag *= zoom }
+        #endif
         let camera = SCNCamera()
         camera.zNear = 0.01
         camera.zFar  = 100
@@ -225,7 +229,7 @@ func buildLayerGeometry(layer: GCodeLayer, bedX: Double, bedY: Double,
         let to   = gcodeToScene(pos: move.to,   bedX: bedX, bedY: bedY)
         vertices.append(from)
         vertices.append(to)
-        let c = colours.colour(for: move)
+        let c = colours.colour(for: move) * shade(move)
         colors.append(c)
         colors.append(c)
     }
@@ -262,6 +266,19 @@ func buildLayerGeometry(layer: GCodeLayer, bedX: Double, bedY: Double,
 }
 
 // MARK: - Helpers
+
+/// Lines are drawn unlit, so a wall in one colour reads as a flat shape. A
+/// wall's normal is its line turned 90° in XY: lighting that from the front
+/// right shades the walls as if lit.
+private func shade(_ move: GCodeMove) -> SIMD4<Float> {
+    let d = SIMD2(move.to.x - move.from.x, move.to.y - move.from.y)
+    let len = simd_length(d)
+    guard len > 0 else { return SIMD4(1, 1, 1, 1) }
+    let normal = SIMD2(-d.y, d.x) / len
+    let light = simd_normalize(SIMD2<Float>(0.6, -0.8))
+    let b = 0.62 + 0.38 * abs(simd_dot(normal, light))
+    return SIMD4(b, b, b, 1)
+}
 
 /// Maps GCode mm coordinates to SceneKit world space.
 /// GCode: X=right, Y=forward, Z=up (mm, origin at bed front-left corner)

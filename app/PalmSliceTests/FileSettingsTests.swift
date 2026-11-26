@@ -59,7 +59,7 @@ final class FileSettingsTests: XCTestCase {
         guard let h = slicer_create() else { throw XCTSkip("slicer_create") }
         defer { slicer_destroy(h) }
         let printer = try XCTUnwrap(BuiltInProfiles.all.first { $0.verified })
-        try SliceSetup.configure(h, printer: printer, material: BuiltInMaterialProfiles.esunPLALW,
+        try SliceSetup.configure(h, printer: printer, material: BuiltInMaterialProfiles.pla,
                                  slice: BuiltInSliceProfiles.rcPlane)
         let idx = slicer_add_stl(h, object.url.path)
         XCTAssertGreaterThanOrEqual(idx, 0, String(cString: slicer_last_error(h)))

@@ -5,10 +5,13 @@ struct PalmSliceApp: App {
     @StateObject private var profileStore = ProfileStore()
     @StateObject private var sliceProfileStore = SliceProfileStore()
     @StateObject private var materialProfileStore = MaterialProfileStore()
+    @StateObject private var projectStore = ProjectStore()
 
     init() {
         // Before any scene: a file opened with the app is copied into tmp.
         TempFiles.clearAtLaunch()
+        // Projects/ and Models/ in Files; settings moved out of Documents.
+        AppFolders.prepare()
     }
 
     @State private var showSplash = true
@@ -22,6 +25,7 @@ struct PalmSliceApp: App {
                     .environmentObject(profileStore)
                     .environmentObject(sliceProfileStore)
                     .environmentObject(materialProfileStore)
+                    .environmentObject(projectStore)
                     .fullScreenCover(isPresented: $showEULA) {
                         EULAView {
                             UserDefaults.standard.set(true, forKey: "hasAcceptedEULA")

@@ -80,7 +80,8 @@ private struct ModelCell: View {
                         .font(.title3)
                         .foregroundStyle(model.isIntersecting ? .red : .primary)
 
-                    Text(model.name)
+                    // Without ".stl" / ".3mf", which otherwise wraps on its own line.
+                    Text(URL(fileURLWithPath: model.name).deletingPathExtension().lastPathComponent)
                         .font(.caption2)
                         .lineLimit(2)
                         .multilineTextAlignment(.center)

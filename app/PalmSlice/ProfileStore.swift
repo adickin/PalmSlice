@@ -10,6 +10,8 @@ final class ProfileStore: ObservableObject {
     private static let selectedKey = "lastPrinterID"
     /// A load or save problem to show the user.
     @Published var storageError: String?
+    /// Set once load() has run (DEBUG launch hooks wait for it).
+    @Published private(set) var isLoaded = false
 
     var selectedProfile: PrinterProfile? {
         profiles.first { $0.id == selectedProfileId }
@@ -22,7 +24,7 @@ final class ProfileStore: ObservableObject {
     private let directory: URL
     private let defaults: UserDefaults
 
-    init(directory: URL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0],
+    init(directory: URL = AppFolders.settings,
          defaults: UserDefaults = .standard) {
         self.directory = directory
         self.defaults = defaults
@@ -30,7 +32,7 @@ final class ProfileStore: ObservableObject {
 
     // Bump this any time BuiltInProfiles changes in a way that would break
     // existing saved profiles (e.g. gcode syntax fix, renamed fields).
-    // On mismatch the saved file is discarded and re-seeded from BuiltInProfiles.all.
+    // On mismatch the saved file is discarded and the list starts empty.
     private static let seedVersion = 2
     private static let seedVersionKey = "profileSeedVersion"
 
@@ -48,19 +50,15 @@ final class ProfileStore: ObservableObject {
             case .missing: break
             }
         }
-        if !decoded.isEmpty {
+        let seeding = decoded.isEmpty
+        if !seeding {
             profiles = decoded
         } else {
-            // Built-ins are generated from OrcaSlicer presets; if those failed
-            // to load, don't save an empty list — retry on the next launch.
-            profiles = BuiltInProfiles.all
-            if !profiles.isEmpty {
-                defaults.set(Self.seedVersion, forKey: Self.seedVersionKey)
-                save()
-            }
+            // Nothing is seeded: the user picks their printer from the library.
+            profiles = []
+            defaults.set(Self.seedVersion, forKey: Self.seedVersionKey)
         }
 
-        let added = mergeInMissingBuiltIns()
         let migrated = retireCustomEnder3S1()
         let linked = linkSystemPresets()
         let orca = OrcaMigration.once("printer", defaults: defaults) {
@@ -87,7 +85,11 @@ final class ProfileStore: ObservableObject {
                 profiles[i] = fresh
             }
         }
-        if (added || migrated || linked || orca || refreshed) && !profiles.isEmpty {
+        // A fresh seed is already library-style; only older saved lists move.
+        let library = OrcaMigration.once("printerLibrary", defaults: defaults) {
+            if !seeding { moveToLibrary() }
+        }
+        if (migrated || linked || orca || refreshed || library) && !profiles.isEmpty {
             save()
         }
 
@@ -99,6 +101,7 @@ final class ProfileStore: ObservableObject {
         if selectedProfileId == nil || !profiles.contains(where: { $0.id == selectedProfileId }) {
             selectedProfileId = (profiles.first { $0.verified } ?? profiles.first)?.id
         }
+        isLoaded = true
     }
 
     // Saved copies of built-in printers from before profiles were based on
@@ -142,29 +145,39 @@ final class ProfileStore: ObservableObject {
         return true
     }
 
-    // Adds any BuiltInProfiles template not already present, so a user who
-    // already has a saved printer_profiles.json (and may have customized
-    // their existing profiles) still picks up newly-added built-ins on
-    // their next app update instead of only new installs seeing them.
-    // Matches by builtInKey when set; older saved profiles predate that
-    // field, so those fall back to matching by name to avoid duplicating
-    // a built-in the user already has.
-    @discardableResult
-    private func mergeInMissingBuiltIns() -> Bool {
-        var added = false
-        for template in BuiltInProfiles.all {
-            let alreadyPresent = profiles.contains { existing in
-                if let key = template.builtInKey {
-                    if existing.builtInKey == key { return true }
-                }
-                return existing.builtInKey == nil && existing.name == template.name
+    // One-time move to the full printer library: older versions seeded every
+    // built-in printer into the list. Drop the seeded copies the user never
+    // changed (they're all still in the library), and count the selected
+    // printer as used so it heads the list.
+    private func moveToLibrary() {
+        // The printer load() will select: the saved one if it's still there,
+        // else its fallback. That one always stays, so the list never empties.
+        let saved = selectedProfileId
+            ?? defaults.string(forKey: Self.selectedKey).flatMap(UUID.init(uuidString:))
+        let current = saved.flatMap { id in profiles.contains { $0.id == id } ? id : nil }
+            ?? (profiles.first { $0.verified } ?? profiles.first)?.id
+        profiles.removeAll { p in
+            guard p.id != current, let key = p.builtInKey,
+                  let entry = BuiltInProfiles.entries.first(where: { $0.key == key }),
+                  var fresh = BuiltInProfiles.profile(for: entry) else { return false }
+            fresh.id = p.id
+            fresh.name = p.name
+            fresh.verified = p.verified
+            fresh.lastUsed = p.lastUsed
+            if fresh.extruders.count == p.extruders.count {   // ids are random per copy
+                for j in fresh.extruders.indices { fresh.extruders[j].id = p.extruders[j].id }
             }
-            if !alreadyPresent {
-                profiles.append(template)
-                added = true
-            }
+            return Self.encoded(fresh) == Self.encoded(p)
         }
-        return added
+        if let i = profiles.firstIndex(where: { $0.id == current }), profiles[i].lastUsed == nil {
+            profiles[i].lastUsed = Date()
+        }
+    }
+
+    private static func encoded(_ p: PrinterProfile) -> Data? {
+        let e = JSONEncoder()
+        e.outputFormatting = .sortedKeys
+        return try? e.encode(p)
     }
 
     func save() {
@@ -190,7 +203,6 @@ final class ProfileStore: ObservableObject {
     }
 
     func delete(id: UUID) {
-        guard profiles.count > 1 else { return }   // always keep at least one
         profiles.removeAll { $0.id == id }
         if selectedProfileId == id {
             selectedProfileId = profiles.first?.id
@@ -200,6 +212,38 @@ final class ProfileStore: ObservableObject {
 
     func select(id: UUID) {
         selectedProfileId = id
+    }
+
+    /// Records a successful slice with the printer, moving it to the top of
+    /// the picker's Recently Used list.
+    func markUsed(id: UUID) {
+        guard let idx = profiles.firstIndex(where: { $0.id == id }) else { return }
+        profiles[idx].lastUsed = Date()
+        save()
+    }
+
+    /// The saved copy of a library printer preset, if it's been picked before.
+    func libraryCopy(of preset: String) -> PrinterProfile? {
+        profiles.first { p in
+            p.systemPreset == preset && (p.builtInKey != nil || p.name == preset)
+        }
+    }
+
+    /// Selects a library printer, adding it to the saved printers on first
+    /// use. Untested unless it's one PalmSlice has print-tested.
+    @discardableResult
+    func selectFromLibrary(_ preset: String) -> PrinterProfile? {
+        if let existing = libraryCopy(of: preset) {
+            select(id: existing.id)
+            return existing
+        }
+        guard let printer = PrinterProfile(
+            systemPreset: preset, name: BuiltInProfiles.displayName(forPreset: preset),
+            builtInKey: BuiltInProfiles.libraryKey,
+            verified: BuiltInProfiles.verifiedPresets.contains(preset)) else { return nil }
+        add(printer)
+        select(id: printer.id)
+        return printer
     }
 
     // MARK: Helpers

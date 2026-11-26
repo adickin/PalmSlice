@@ -18,6 +18,14 @@ Outstanding work only. Feature ideas and longer-term plans are in
 
 ## Completed
 
+### Projects, folders and the printer library (2026-11-20)
+
+- [x] Printer picker lists every OrcaSlicer printer by vendor; untested-printer warning on first pick; Recently Used section; nothing seeded on a new install
+- [x] Setup-specific built-ins (eSUN PLA-LW, LW-PLA and RC Plane qualities) moved to `extra-profiles/` as importable `.ini` files
+- [x] Files app folder holds only `Projects/` and `Models/`; profile stores moved to Application Support
+- [x] In-app Projects browser: folders, projects (`.palmslice` setup: printer, quality, per-tool materials as copies), rename/delete/share, load models onto the plate
+- [x] Export → Save to PalmSlice (open project by default), optional plate .3mf (off by default), Replace / Keep Both
+
 ### Support and seam painting, part settings, auto-orient (2026-11-01)
 - [x] **Support and seam painting** — Colour / Supports / Seam in paint mode: enforce, block, erase, with brush and fills; saved in the native 3MF (`supported_facets`, `seam_facets`) and read back on import; Paint is offered on single-tool printers too (`PaintingTests`)
 - [x] **Part Settings** — any print setting a part can have, for the whole part and for height ranges, over the slice profile and the file's settings (`PartSettingsTests`)

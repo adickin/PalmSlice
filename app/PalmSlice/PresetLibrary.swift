@@ -187,6 +187,32 @@ enum PresetLibrary {
         SettingsText.splitStrings(settings(.filament, name)?["filament_type"] ?? "").first?.uppercased() ?? ""
     }
 
+    /// Every printer preset's vendor (the OrcaSlicer vendor bundle that
+    /// defines it), read from the bundled vendor index files once.
+    static var printerVendors: [String: String] {
+        vendorLock.lock(); defer { vendorLock.unlock() }
+        if let vendorCache { return vendorCache }
+        var out: [String: String] = [:]
+        if let dir = Bundle.main.url(forResource: "OrcaResources", withExtension: nil)?
+                .appendingPathComponent("profiles", isDirectory: true),
+           let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) {
+            for file in files where file.pathExtension == "json" {
+                guard let data = try? Data(contentsOf: file),
+                      let index = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                      let machines = index["machine_list"] as? [[String: Any]] else { continue }
+                // The index's display name ("Bambulab" for BBL…), else the file's.
+                let stem = file.deletingPathExtension().lastPathComponent
+                let vendor = stem == "BBL" ? "Bambu Lab"
+                    : (index["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? stem
+                for m in machines { if let name = m["name"] as? String { out[name] = vendor } }
+            }
+        }
+        vendorCache = out
+        return out
+    }
+    private static let vendorLock = NSLock()
+    private static var vendorCache: [String: String]?
+
     /// A stable id for a system preset entry in the profile lists, so a
     /// selection or tool assignment survives relaunches.
     static func stableID(_ type: PresetType, _ name: String) -> UUID {

@@ -35,7 +35,8 @@ final class OrcaDefaultsTests: XCTestCase {
         XCTAssertEqual(store.selectedProfile?.basePreset, "0.20 Standard @Snapmaker U1 (0.4 nozzle)")
         XCTAssertTrue(store.systemProfiles.allSatisfy { $0.basePreset?.contains("Snapmaker U1") == true })
         // A user quality stays selected across printers.
-        let rc = try! XCTUnwrap(store.customProfiles.first { $0.builtInName == BuiltInSliceProfiles.rcPlane.name })
+        store.add(BuiltInSliceProfiles.rcPlane)
+        let rc = try! XCTUnwrap(store.customProfiles.first { $0.name == BuiltInSliceProfiles.rcPlane.name })
         store.select(id: rc.id)
         store.setPrinter(ender)
         XCTAssertEqual(store.selectedProfileId, rc.id)

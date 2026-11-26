@@ -24,13 +24,25 @@ private struct StagedFile: Identifiable {
 // MARK: - Export sheet
 
 /// Shown when the user taps Export: lets them rename the G-code, then save it
-/// to Files, share it, or upload it to OctoPrint.
+/// into PalmSlice's Projects (the open project by default), to anywhere in
+/// Files, share it, or upload it to OctoPrint.
 struct ExportSheetView: View {
     let request: ExportRequest
 
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var octoSettings = OctoPrintSettings.shared
     @StateObject private var browser = OctoPrintBrowserModel()
+    @EnvironmentObject private var projectStore: ProjectStore
+    @EnvironmentObject private var profileStore: ProfileStore
+    @EnvironmentObject private var sliceProfileStore: SliceProfileStore
+    @EnvironmentObject private var materialProfileStore: MaterialProfileStore
+
+    /// Folder under Projects to save into; nil = the open project (or Projects).
+    @State private var destination: URL?
+    /// Also save the plate as a .3mf next to the G-code. Off by default.
+    @State private var includePlate = false
+    @State private var showFolderPicker = false
+    @State private var confirmReplace = false
 
     @State private var stem: String
     @State private var nav: [ExportRoute] = []
@@ -69,6 +81,29 @@ struct ExportSheetView: View {
                 }
 
                 Section {
+                    Button { showFolderPicker = true } label: {
+                        HStack {
+                            Label(AppFolders.displayPath(of: saveFolder), systemImage: isProjectFolder ? "cube.box" : "folder")
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            Text("Change").font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }
+                    if request.projectURL != nil {
+                        Toggle("Also Save Plate (.3mf)", isOn: $includePlate)
+                    }
+                    Button { saveToPalmSlice(replacing: false) } label: {
+                        Label("Save", systemImage: "square.and.arrow.down")
+                    }
+                } header: {
+                    Text("Save to PalmSlice")
+                } footer: {
+                    Text(isOpenProject
+                         ? "Saves into the open project and records the printer, quality and materials it was sliced with."
+                         : "Saves into PalmSlice's Projects folder, also visible in the Files app.")
+                }
+
+                Section {
                     Button {
                         stage { saveItem = StagedFile(url: $0) }
                     } label: {
@@ -92,7 +127,7 @@ struct ExportSheetView: View {
                         }
                     }
                 } header: {
-                    Text("Save")
+                    Text("Other Places")
                 }
 
                 Section {
@@ -145,8 +180,17 @@ struct ExportSheetView: View {
         .onChange(of: octoSettings.baseURL) { _ in browser.root = nil }
         .onChange(of: octoSettings.apiKey) { _ in browser.root = nil }
         .onChange(of: octoSettings.hostType) { _ in browser.root = nil }
+        .sheet(isPresented: $showFolderPicker) {
+            ProjectBrowserView(mode: .pickFolder(initial: saveFolder, onPick: { destination = $0 }))
+        }
+        .confirmationDialog("Replace the existing file?", isPresented: $confirmReplace, titleVisibility: .visible) {
+            Button("Replace", role: .destructive) { saveToPalmSlice(replacing: true) }
+            Button("Keep Both") { saveToPalmSlice(replacing: false, keepBoth: true) }
+        } message: {
+            Text("\(AppFolders.displayPath(of: saveFolder)) already has a file called \(fileName)\(includePlate ? " or its plate" : "").")
+        }
         .sheet(item: $saveItem) { item in
-            ExportDocumentPicker(url: item.url) { saved in
+            ExportDocumentPicker(url: item.url, directory: saveFolder) { saved in
                 if saved { savedMessage = "Saved \(item.url.lastPathComponent)" }
             }
             .ignoresSafeArea()
@@ -169,6 +213,35 @@ struct ExportSheetView: View {
             Button("OK") { dismiss() }
         } message: {
             Text(savedMessage ?? "")
+        }
+    }
+
+    private var saveFolder: URL { destination ?? projectStore.defaultSaveFolder }
+    private var isOpenProject: Bool {
+        projectStore.currentFolder?.standardizedFileURL == saveFolder.standardizedFileURL
+    }
+    private var isProjectFolder: Bool { ProjectStore.isProject(saveFolder) }
+
+    /// Copies the G-code (and the plate, if asked) into the chosen folder. An
+    /// existing file of the same name is replaced only once confirmed; "Keep
+    /// Both" numbers the new one.
+    private func saveToPalmSlice(replacing: Bool, keepBoth: Bool = false) {
+        let folder = saveFolder
+        let plateSource = includePlate ? request.projectURL : nil
+        do {
+            guard let gcode = try AppFolders.saveExport(
+                gcode: request.sourceURL, plate: plateSource, as: fileName, in: folder,
+                onClash: replacing ? .replace : keepBoth ? .keepBoth : .ask) else {
+                confirmReplace = true
+                return
+            }
+            if isOpenProject {
+                try projectStore.updateSetup(printers: profileStore, qualities: sliceProfileStore,
+                                             materials: materialProfileStore)
+            }
+            savedMessage = "Saved \(gcode.lastPathComponent)\(plateSource != nil ? " and its plate" : "") to \(AppFolders.displayPath(of: folder))."
+        } catch {
+            errorMessage = "Could not save \(fileName): \(error.localizedDescription)"
         }
     }
 
@@ -201,12 +274,15 @@ func stageExportCopy(of source: URL, named name: String) throws -> URL {
 /// Files (On My iPhone, iCloud Drive, …) the G-code is saved.
 struct ExportDocumentPicker: UIViewControllerRepresentable {
     let url: URL
+    /// Where the picker opens.
+    var directory: URL? = nil
     let onFinish: (Bool) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(onFinish: onFinish) }
 
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
         let picker = UIDocumentPickerViewController(forExporting: [url], asCopy: true)
+        picker.directoryURL = directory
         picker.delegate = context.coordinator
         return picker
     }

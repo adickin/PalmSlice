@@ -2,7 +2,7 @@ import SceneKit
 import UIKit
 
 /// Renders the plate's models offscreen for G-code thumbnails (the printer's
-/// screen shows them): tinted like the 3D view, from the front right, on a
+/// screen shows them): tinted and painted like the 3D view, from the front right, on a
 /// transparent background.
 @MainActor
 enum ThumbnailRenderer {
@@ -15,6 +15,12 @@ enum ThumbnailRenderer {
             let geometry = source.copy() as! SCNGeometry
             geometry.materials = tintedMaterials(for: model, source: source, palette: palette)
             let node = placedNode(geometry: geometry, transform: model.transform)
+            // Colour painting, drawn over the model as in the 3D view.
+            if let paint = model.paint, let info = model.meshInfo, let mesh = node.childNodes.first,
+               let overlay = makePaintGeometry(paint, centreMM: (info.boundingBoxMM.min + info.boundingBoxMM.max) * 0.5,
+                                               colour: { palette?.colour(Int($0)) ?? HexColour(red: 0.9, green: 0.4, blue: 0.1) }) {
+                mesh.addChildNode(SCNNode(geometry: overlay))
+            }
             scene.rootNode.addChildNode(node)
             let (lo, hi) = node.boundingBoxInWorld()
             bounds = bounds.map { (simd_min($0.min, lo), simd_max($0.max, hi)) } ?? (lo, hi)

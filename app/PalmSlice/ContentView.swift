@@ -84,6 +84,7 @@ struct ContentView: View {
     @EnvironmentObject var profileStore: ProfileStore
     @EnvironmentObject var sliceProfileStore: SliceProfileStore
     @EnvironmentObject var materialProfileStore: MaterialProfileStore
+    @EnvironmentObject var projectStore: ProjectStore
 
     @State private var state: SliceState = .idle
     /// Set when the user taps Export; drives the export sheet.
@@ -91,6 +92,7 @@ struct ContentView: View {
     @State private var showFilePicker = false
     @State private var showErrorAlert = false
     @State private var showProfilePicker = false
+    @State private var showProjects = false
     @State private var showSliceProfilePicker = false
     /// Tool whose material picker is open. An item, not a flag plus a tool
     /// number: with `isPresented` the first sheet showed the previous tool.
@@ -275,11 +277,14 @@ struct ContentView: View {
             }
         }
         .sheet(isPresented: $showFilePicker) {
-            DocumentPickerView { url in importModel(from: url) }
+            // Opens in the open project's folder, else Models.
+            DocumentPickerView(directory: projectStore.currentFolder ?? AppFolders.models) { url in importModel(from: url) }
         }
         #if DEBUG
         // Simulator scripting: `SIMCTL_CHILD_PALMSLICE_DEBUG_STL=/path/a.stl xcrun simctl launch …`
         .task {
+            // The stores load after the vendor presets; hooks below change them.
+            while !profileStore.isLoaded { try? await Task.sleep(for: .milliseconds(100)) }
             // `PALMSLICE_DEBUG_PRINTER=<OrcaSlicer printer preset>` selects (adding if
             // needed) a printer from the vendor presets, e.g. a multi-tool one.
             if let preset = ProcessInfo.processInfo.environment["PALMSLICE_DEBUG_PRINTER"] {
@@ -290,8 +295,24 @@ struct ContentView: View {
                     profileStore.select(id: printer.id)
                 }
             }
-            if let path = ProcessInfo.processInfo.environment["PALMSLICE_DEBUG_STL"], models.isEmpty {
-                importModel(from: URL(fileURLWithPath: path))
+            // `PALMSLICE_DEBUG_PROJECT=<path under Projects>` opens that project,
+            // creating it (with the current setup) if it doesn't exist.
+            if let rel = ProcessInfo.processInfo.environment["PALMSLICE_DEBUG_PROJECT"] {
+                let folder = AppFolders.url(forRelative: rel)
+                if ProjectStore.isProject(folder) {
+                    _ = try? projectStore.open(folder, printers: profileStore, qualities: sliceProfileStore,
+                                               materials: materialProfileStore)
+                } else {
+                    try? FileManager.default.createDirectory(at: folder.deletingLastPathComponent(),
+                                                             withIntermediateDirectories: true)
+                    try? projectStore.createProject(named: folder.lastPathComponent, in: folder.deletingLastPathComponent(),
+                                                    printers: profileStore, qualities: sliceProfileStore,
+                                                    materials: materialProfileStore)
+                }
+            }
+            // Several files: separated by "|".
+            if let paths = ProcessInfo.processInfo.environment["PALMSLICE_DEBUG_STL"], models.isEmpty {
+                for path in paths.split(separator: "|") { importModel(from: URL(fileURLWithPath: String(path))) }
             }
         }
         // `SIMCTL_CHILD_PALMSLICE_DEBUG_SCREEN=<name>` opens a screen at launch
@@ -306,9 +327,9 @@ struct ContentView: View {
                 for (i, colour) in colours.split(separator: ",").enumerated() {
                     let name = "\(base.name) T\(i + 1)"
                     var m = materialProfileStore.profiles.first { $0.name == name } ?? base
-                    if m.id == base.id { m.id = UUID(); m.name = name; materialProfileStore.add(m) }
                     m.colour = String(colour)
-                    materialProfileStore.update(m)
+                    if m.id == base.id { m.id = UUID(); m.name = name; materialProfileStore.add(m) }
+                    else { materialProfileStore.update(m) }
                     materialProfileStore.setMaterial(m.id, forTool: i + 1)
                 }
             }
@@ -320,13 +341,18 @@ struct ContentView: View {
                 addCopies(of: models[0].id, count: nil)
                 while isArranging { try? await Task.sleep(for: .milliseconds(200)) }
             }
-            // `PALMSLICE_DEBUG_POS=x,y,z` moves the first model there (mm from the bed centre).
+            // `PALMSLICE_DEBUG_POS=x,y,z` moves the first model there (mm from the bed centre);
+            // `x,y,z;x,y,z…` moves the models by name order.
             if let pos = ProcessInfo.processInfo.environment["PALMSLICE_DEBUG_POS"] {
                 while models.isEmpty || models.contains(where: { $0.geometry == nil }) {
                     try? await Task.sleep(for: .milliseconds(200))
                 }
-                let v = pos.split(separator: ",").compactMap { Float($0) }
-                if v.count == 3 { models[0].transform.positionMM = SIMD3(v[0], v[1], v[2]) }
+                let order = models.indices.sorted { models[$0].name < models[$1].name }
+                for (i, p) in zip(order, pos.split(separator: ";")) {
+                    let v = p.split(separator: ",").compactMap { Float($0) }
+                    if v.count == 3 { models[i].transform.positionMM = SIMD3(v[0], v[1], v[2]) }
+                }
+                updateIntersections()
             }
             // `PALMSLICE_DEBUG_ROTATE=x,y,z` rotates the first model (degrees, through the
             // transform bar's path) and, a second later, taps its rotation Reset.
@@ -367,6 +393,11 @@ struct ContentView: View {
                 activeModifierID = modifier.id
                 isPanelExpanded = false
             }
+            // `PALMSLICE_DEBUG_COLLAPSE=1` closes the bottom panel (iPad: both side panels).
+            if ProcessInfo.processInfo.environment["PALMSLICE_DEBUG_COLLAPSE"] == "1" {
+                isPanelExpanded = false
+                showSidebar = false
+            }
             // `PALMSLICE_DEBUG_SLICE=1` slices once the models have loaded.
             if ProcessInfo.processInfo.environment["PALMSLICE_DEBUG_SLICE"] == "1" {
                 while models.isEmpty || models.contains(where: { $0.geometry == nil })
@@ -374,9 +405,24 @@ struct ContentView: View {
                     try? await Task.sleep(for: .milliseconds(200))
                 }
                 triggerSlice()
+                // `PALMSLICE_DEBUG_LAYER=n` shows layer n of the preview (with COLLAPSE, panel closed).
+                let env = ProcessInfo.processInfo.environment
+                if env["PALMSLICE_DEBUG_LAYER"] != nil || env["PALMSLICE_DEBUG_COLLAPSE"] == "1" {
+                    while parsedLayers.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
+                    try? await Task.sleep(for: .seconds(1))
+                    if let n = env["PALMSLICE_DEBUG_LAYER"].flatMap(Int.init) { currentLayerIndex = min(n, parsedLayers.count - 1) }
+                    if env["PALMSLICE_DEBUG_COLLAPSE"] == "1" { isPanelExpanded = false; showSidebar = false }
+                    if env["PALMSLICE_DEBUG_FEATURES"] == "1" { previewColouring = .feature }
+                }
             }
             let screen = ProcessInfo.processInfo.environment["PALMSLICE_DEBUG_SCREEN"]
-            if screen == "sliceStats" {
+            if screen == "export" {
+                // With PALMSLICE_DEBUG_SLICE=1: the Export sheet once sliced.
+                while !isSliced { try? await Task.sleep(for: .milliseconds(300)) }
+                exportGCode()
+            } else if screen == "projects" {
+                showProjects = true
+            } else if screen == "sliceStats" {
                 while sliceStats == nil { try? await Task.sleep(for: .milliseconds(500)) }
                 showSliceStats = true
             } else if screen == "fileSettings" {
@@ -402,6 +448,11 @@ struct ContentView: View {
             ExportSheetView(request: req)
         }
         .sheet(isPresented: $showProfilePicker) { ProfilePickerView() }
+        .sheet(isPresented: $showProjects) {
+            // A project's setup is already applied, so a 3MF from it doesn't
+            // offer its own settings.
+            ProjectBrowserView(mode: .browse(onLoadModel: { importModel(from: $0, offerSettings: false) }))
+        }
         .sheet(isPresented: $showSliceProfilePicker) { SliceProfilePickerView() }
         .sheet(isPresented: $showMixes) {
             MixesView(mixes: $mixes, palette: toolPalette, usedTools: plateTools)
@@ -1035,6 +1086,8 @@ struct ContentView: View {
                 if horizontalSizeClass == .regular, let controller = paintController {
                     PaintToolbar(controller: controller, palette: toolPalette, colourAvailable: showsToolColours,
                                  supportsOff: !(sliceProfileStore.selectedProfile?.generateSupport ?? false)) { finishPainting() }
+                        // The view runs under the side panels: stay in the gap between them.
+                        .frame(maxWidth: 360)
                         .padding(.horizontal, 12)
                         .padding(.bottom, 12)
                 }
@@ -1080,6 +1133,7 @@ struct ContentView: View {
                         onFillPlate: { addCopies(of: $0, count: nil) },
                         palette: showsToolColours ? toolPalette : nil
                     )
+                    .padding(.trailing, 72)   // clear of the tool buttons, like the bars below
                 }
                 if let controller = paintController {
                     PaintToolbar(controller: controller, palette: toolPalette, colourAvailable: showsToolColours,
@@ -1801,6 +1855,18 @@ struct ContentView: View {
     /// Printer / slice / material profile pickers.
     @ViewBuilder
     private var profileRows: some View {
+        // Project row: where exports save, and the setup it remembers.
+        Button { showProjects = true } label: {
+            HStack {
+                Label(projectStore.currentName ?? "No Project", systemImage: projectStore.currentFolder == nil ? "folder" : "cube.box")
+                    .font(.subheadline)
+                    .foregroundStyle(projectStore.currentFolder == nil ? .secondary : .primary)
+                Spacer()
+                Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.secondary)
+            }
+        }
+        .disabled(isBusy)
+
         // Printer profile row
         Button { showProfilePicker = true } label: {
             HStack {
@@ -2130,7 +2196,7 @@ struct ContentView: View {
     /// Imports an STL directly, or converts a 3MF / OBJ / AMF file into one STL per
     /// object via libslic3r and imports each of those.
     /// `afterCopy` runs (off the main thread) once the file has been copied in.
-    private func importModel(from url: URL, afterCopy: (@Sendable () -> Void)? = nil) {
+    private func importModel(from url: URL, offerSettings: Bool = true, afterCopy: (@Sendable () -> Void)? = nil) {
         let ext = url.pathExtension.lowercased()
         guard supportedModelExtensions.contains(ext) else {
             state = .failed(message: "\(url.lastPathComponent) isn't a supported model file. PalmSlice can open STL, 3MF, OBJ and AMF files.")
@@ -2189,7 +2255,7 @@ struct ContentView: View {
                         objects[0].offsetMM = .zero
                     }
                     addModels(objects, checkUnits: checkUnits)
-                    offerFileProfiles(objects.first?.projectSettings, fileName: fileName)
+                    if offerSettings { offerFileProfiles(objects.first?.projectSettings, fileName: fileName) }
                 case .failure(let error):
                     state = .failed(message: "Could not import \(fileName): \(error.localizedDescription)")
                     showErrorAlert = true
@@ -2313,6 +2379,7 @@ struct ContentView: View {
         }
         try? FileManager.default.removeItem(at: TempFiles.root.appendingPathComponent("Export", isDirectory: true))
         let slice = activeSlice
+        let printerID = profileStore.selectedProfileId
         slice.begin()
         SliceActivity.shared.begin { slice.cancel() }
         Task.detached(priority: .userInitiated) {
@@ -2321,7 +2388,10 @@ struct ContentView: View {
                 slicePending = false
                 let success: Bool
                 switch state {
-                case .done: success = true
+                case .done:
+                    success = true
+                    // Heads the printer picker's Recently Used list.
+                    if let printerID { profileStore.markUsed(id: printerID) }
                 case .failed: success = false
                 default:   // cancelled
                     SliceActivity.shared.end(success: false)
@@ -2734,12 +2804,15 @@ struct LayerIndexField: View {
 // MARK: - Document Picker
 
 struct DocumentPickerView: UIViewControllerRepresentable {
+    /// Where the picker opens.
+    var directory: URL? = nil
     let onPick: (URL) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(onPick: onPick) }
 
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: supportedModelContentTypes)
+        picker.directoryURL = directory
         picker.allowsMultipleSelection = false
         picker.delegate = context.coordinator
         return picker

@@ -12,12 +12,12 @@ final class ResetToDefaultTests: XCTestCase {
 
     // The link survives a rename and a save; profiles saved before it existed decode without one.
     func testLinkIsSavedAndOptional() throws {
-        var p = try XCTUnwrap(BuiltInSliceProfiles.all.first)
+        var p = BuiltInSliceProfiles.rcPlane
         p.name = "Renamed"
         let decoded = try JSONDecoder().decode(SliceProfile.self, from: JSONEncoder().encode(p))
-        XCTAssertEqual(decoded.builtInName, BuiltInSliceProfiles.all.first?.name)
+        XCTAssertEqual(decoded.builtInName, BuiltInSliceProfiles.rcPlane.name)
 
-        var old = try JSONSerialization.jsonObject(with: JSONEncoder().encode(BuiltInMaterialProfiles.all[0])) as! [String: Any]
+        var old = try JSONSerialization.jsonObject(with: JSONEncoder().encode(BuiltInMaterialProfiles.pla)) as! [String: Any]
         old["builtInName"] = nil
         let legacy = try JSONDecoder().decode(MaterialProfile.self, from: JSONSerialization.data(withJSONObject: old))
         XCTAssertNil(legacy.builtInName)

@@ -1,14 +1,15 @@
 import Foundation
 
 // Built-in printers: OrcaSlicer system printer presets (0.4 mm nozzle
-// variants), seeded into a new install's ProfileStore and merged into existing
-// installs when new ones are added (ProfileStore.mergeInMissingBuiltIns).
+// variants). None are seeded into a new install: printers are picked from
+// OrcaSlicer's full library in the printer picker. This list is kept as
+// known-good presets for tests, for marking print-tested printers, and for
+// recognising copies saved by older versions, which seeded them all.
 //
 // Each profile is generated from its preset (PresetLibrary), so bed, G-code
 // and printhead values are OrcaSlicer's own; every slice also applies the
 // preset itself as its base layer. Only the Creality Ender-3 S1 has been
-// print-tested with this app, so it's seeded as verified; the rest start in
-// the "untested" list.
+// print-tested with this app, so it's marked verified.
 enum BuiltInProfiles {
     struct Entry {
         let key: String           // PrinterProfile.builtInKey — stable across renames
@@ -40,6 +41,20 @@ enum BuiltInProfiles {
         // Not printed on real hardware yet.
         Entry(key: "snapmaker-u1", name: "Snapmaker U1", systemPreset: "Snapmaker U1 (0.4 nozzle)"),
     ]
+
+    /// Printer presets print-tested with this app: picking one from the
+    /// library doesn't show the untested-printer warning.
+    static let verifiedPresets: Set<String> = Set(entries.filter(\.verified).map(\.systemPreset))
+
+    /// Marks a printer added from the library (as opposed to one the user
+    /// defined or imported), so the library row can find its copy.
+    static let libraryKey = "library"
+
+    /// The name a library printer gets when picked: the friendlier built-in
+    /// name where there is one, else the OrcaSlicer preset name.
+    static func displayName(forPreset preset: String) -> String {
+        entries.first { $0.systemPreset == preset }?.name ?? preset
+    }
 
     /// OrcaSlicer printer preset by builtInKey, for linking saved copies.
     static var systemPresetNames: [String: String] {

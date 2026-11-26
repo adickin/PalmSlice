@@ -115,4 +115,41 @@ final class SnapmakerU1Tests: XCTestCase {
         XCTAssertTrue(gcode.contains("; thumbnail begin 48x48"))
         XCTAssertTrue(gcode.contains("; thumbnail begin 300x300"))
     }
+
+    // Colour painting shows in the thumbnail, not just each part's tool colour.
+    @MainActor
+    func testThumbnailShowsPaint() throws {
+        let dir = scratchDir().appendingPathComponent(UUID().uuidString)
+        let object = try XCTUnwrap(try importModelFile(at: fixtures.appendingPathComponent("parts.3mf"), outputDir: dir).objects.first)
+        var model = PlacedModel(id: UUID(), url: object.url, name: object.name, geometry: nil,
+                                transform: ModelTransform(), nativeURL: object.nativeURL, parts: object.parts)
+        model.geometry = try parseSTL(url: object.url, partFacetCounts: model.partFacetCounts)
+        model.meshInfo = try parseSTLMeshInfo(url: object.url)
+        // The fixture's parts use tools 1 and 2; tool 3 is the only red one.
+        let white = HexColour(red: 1, green: 1, blue: 1)
+        let palette = ToolPalette(physical: [white, white, HexColour(red: 1, green: 0, blue: 0)], mixes: [])
+        func redPixels() throws -> Int {
+            let px = try XCTUnwrap(ThumbnailRenderer.render(models: [model], palette: palette, width: 100, height: 100))
+            var red = 0
+            for i in stride(from: 0, to: px.count, by: 4) {
+                let r = Int(px[i]), g = Int(px[i + 1]), a = Int(px[i + 3])
+                if a > 0 && r > 60 && r > g * 3 { red += 1 }
+            }
+            return red
+        }
+        XCTAssertLessThan(try redPixels(), 50, "unpainted, the model is white")
+
+        // Paint every triangle of the display STL with tool 3.
+        let data = try Data(contentsOf: object.url)
+        let count = Int(data.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 80, as: UInt32.self) })
+        var paint = PaintMesh()
+        data.withUnsafeBytes { raw in
+            for t in 0..<count {
+                for k in 0..<9 { paint.vertices.append(raw.loadUnaligned(fromByteOffset: 84 + t * 50 + 12 + k * 4, as: Float.self)) }
+                paint.states.append(3)
+            }
+        }
+        model.paint = paint
+        XCTAssertGreaterThan(try redPixels(), 100 * 100 / 20, "painted, the model is tool 3 (red)")
+    }
 }

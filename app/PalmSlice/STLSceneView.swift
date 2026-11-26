@@ -318,7 +318,11 @@ struct STLSceneView: UIViewRepresentable {
                         let maxExt = max(maxB.x - minB.x, maxB.y - minB.y, modelH)
                         let lookAt  = SCNVector3(0, modelH / 2, 0)
                         let bedDiag = Float(sqrt(bedX * bedX + bedY * bedY)) / 100
-                        let dist    = max(maxExt * 2.0, bedDiag)
+                        var dist    = max(maxExt * 2.0, bedDiag)
+                        #if DEBUG
+                        // `PALMSLICE_DEBUG_ZOOM=0.6` starts the camera closer (screenshots).
+                        if let zoom = ProcessInfo.processInfo.environment["PALMSLICE_DEBUG_ZOOM"].flatMap(Float.init) { dist *= zoom }
+                        #endif
                         cam.position = SCNVector3(dist * 0.75, modelH / 2 + dist * 0.5, dist)
                         cam.look(at: lookAt)
                         scnView.pointOfView = cam
