@@ -2,6 +2,10 @@
 
 All notable changes to PalmSlice, harvested from [PROGRESS.md](PROGRESS.md) and commit history. Dates reflect when a feature was completed, not necessarily committed. Entries are grouped by date, most recent first.
 
+## 2026-12-17
+
+- **Snapmaker U1 versions of the LW-PLA extra profiles.** `extra-profiles/` now has one folder per printer: `Creality Ender-3 S1/` (the existing files) and `Snapmaker U1/`, with the eSUN PLA-LW material and the Lightweight LW-PLA and 3DLabPrint RC Plane qualities rebuilt over the U1's OrcaSlicer presets. The U1 qualities also pin gap fill, support and bridge speeds (30 / 40 / 25 mm/s) that the U1's defaults would otherwise run at 150–250 mm/s. Not yet print-tested
+
 ## 2026-11-25
 
 - **Fill edge angle and text-aware fills.** Fill and Smart Fill show an edge-angle slider (default 30°, as in OrcaSlicer) and a "stop at" menu: **Any Edge**, **Raised Text** (stops only at inward edges, so one tap takes a raised letter's top and walls but not the surface under it) or **Engraved Text** (stops only at outward edges: a cut's walls and floor). `slicer_paint_fill` takes an `edges` argument (`SLICER_FILL_EDGES_*`)

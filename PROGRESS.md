@@ -22,6 +22,7 @@ Outstanding work only. Feature ideas and longer-term plans are in
 
 - [x] Printer picker lists every OrcaSlicer printer by vendor; untested-printer warning on first pick; Recently Used section; nothing seeded on a new install
 - [x] Setup-specific built-ins (eSUN PLA-LW, LW-PLA and RC Plane qualities) moved to `extra-profiles/` as importable `.ini` files
+- [x] `extra-profiles/` split into per-printer folders; Snapmaker U1 versions of the LW-PLA profiles (untested on a printer)
 - [x] Files app folder holds only `Projects/` and `Models/`; profile stores moved to Application Support
 - [x] In-app Projects browser: folders, projects (`.palmslice` setup: printer, quality, per-tool materials as copies), rename/delete/share, load models onto the plate
 - [x] Export → Save to PalmSlice (open project by default), optional plate .3mf (off by default), Replace / Keep Both
