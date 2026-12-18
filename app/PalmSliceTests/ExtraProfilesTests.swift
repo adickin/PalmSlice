@@ -55,4 +55,19 @@ final class ExtraProfilesTests: XCTestCase {
             }
         }
     }
+
+    // A file imported in the wrong picker is refused, with a message naming
+    // the right picker, instead of becoming an empty profile.
+    func testWrongPickerIsRefused() throws {
+        let material = try file("Snapmaker U1", "eSUN PLA-LW (Lightweight)")
+        XCTAssertTrue(ProfileIni.profiles(SliceProfile.self, from: material.text, fileName: material.name).isEmpty)
+        XCTAssertEqual(ProfileIni.nothingToImport(SliceProfile.self, text: material.text, fileName: material.name),
+                       "eSUN PLA-LW (Lightweight).ini is a material, not a quality. Import it from the Material picker.")
+
+        let quality = try file("Snapmaker U1", "3DLabPrint RC Plane (LW-PLA 0.3 mm)")
+        XCTAssertTrue(ProfileIni.profiles(MaterialProfile.self, from: quality.text, fileName: quality.name).isEmpty)
+        XCTAssertEqual(ProfileIni.nothingToImport(MaterialProfile.self, text: quality.text, fileName: quality.name),
+                       "3DLabPrint RC Plane (LW-PLA 0.3 mm).ini is a quality, not a material. Import it from the Quality picker.")
+        XCTAssertTrue(ProfileIni.profiles(PrinterProfile.self, from: quality.text, fileName: quality.name).isEmpty)
+    }
 }

@@ -4,6 +4,7 @@ All notable changes to PalmSlice, harvested from [PROGRESS.md](PROGRESS.md) and 
 
 ## 2026-12-17
 
+- **Import .ini refuses a file of the wrong type.** A material `.ini` imported from the Quality picker (or a quality from the Material picker) used to add an empty profile named after the file, with nothing of the file's settings. It's now refused with a message naming the right picker, e.g. "… is a material, not a quality. Import it from the Material picker."
 - **Snapmaker U1 versions of the LW-PLA extra profiles.** `extra-profiles/` now has one folder per printer: `Creality Ender-3 S1/` (the existing files) and `Snapmaker U1/`, with the eSUN PLA-LW material and the Lightweight LW-PLA and 3DLabPrint RC Plane qualities rebuilt over the U1's OrcaSlicer presets. The U1 qualities also pin gap fill, support and bridge speeds (30 / 40 / 25 mm/s) that the U1's defaults would otherwise run at 150–250 mm/s. Not yet print-tested
 
 ## 2026-11-25

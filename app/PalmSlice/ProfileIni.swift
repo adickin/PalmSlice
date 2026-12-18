@@ -27,6 +27,16 @@ extension PrinterProfile: IniProfile {
     static var iniSection: String { "printer" }
 }
 
+extension PresetType {
+    var iniSection: String {
+        switch self { case .print: "print"; case .filament: "filament"; case .printer: "printer" }
+    }
+    /// What PalmSlice calls this kind of profile.
+    var profileName: String {
+        switch self { case .print: "quality"; case .filament: "material"; case .printer: "printer" }
+    }
+}
+
 /// Reading and writing .ini files: OrcaSlicer configs, and PrusaSlicer
 /// configs / config bundles, whose settings are renamed to OrcaSlicer's.
 enum ProfileIni {
@@ -64,8 +74,13 @@ enum ProfileIni {
         let bundle = all.filter { $0.type == P.iniSection && $0.name != nil }
         if bundle.isEmpty {
             guard let flat = all.first(where: { $0.type == nil }) else { return [] }
+            // A file of another type (a material in the Quality picker) has
+            // none of this type's settings: nothing to import, not an empty profile.
+            let normalized = OrcaMigration.normalize(flat.settings)
+            let known = SlicerKeys.keys(for: P.presetType)
+            if !known.isEmpty, !normalized.keys.contains(where: known.contains) { return [] }
             var p = P()
-            p.importSlicerSettings(OrcaMigration.normalize(flat.settings))
+            p.importSlicerSettings(normalized)
             let id = flat.settings["\(P.iniSection)_settings_id"].flatMap { SettingsText.splitStrings($0).first }
             p.name = id.flatMap { $0.isEmpty ? nil : $0 }
                 ?? (fileName as NSString).deletingPathExtension
@@ -106,6 +121,30 @@ enum ProfileIni {
             p.name = name
             return p
         }
+    }
+
+    /// The kind of profile a .ini holds: a bundle's section types, else the
+    /// preset type most of a flat config's settings belong to.
+    static func likelyType(of text: String) -> PresetType? {
+        let all = sections(text)
+        let types: [PresetType] = [.print, .filament, .printer]
+        let named = all.compactMap { s in types.first { $0.iniSection == s.type } }
+        if !named.isEmpty {
+            return types.max { a, b in named.filter { $0 == a }.count < named.filter { $0 == b }.count }
+        }
+        guard let flat = all.first(where: { $0.type == nil }) else { return nil }
+        let keys = Set(OrcaMigration.normalize(flat.settings).keys)
+        let counts = types.map { ($0, keys.intersection(SlicerKeys.keys(for: $0)).count) }
+        guard let best = counts.max(by: { $0.1 < $1.1 }), best.1 > 0 else { return nil }
+        return best.0
+    }
+
+    /// The import alert when a file has nothing of type P.
+    static func nothingToImport<P: IniProfile>(_ type: P.Type, text: String, fileName: String) -> String {
+        if let other = likelyType(of: text), other != P.presetType {
+            return "\(fileName) is a \(other.profileName), not a \(P.presetType.profileName). Import it from the \(other.profileName.capitalized) picker."
+        }
+        return "\(fileName) has no \(P.presetType.profileName) settings."
     }
 
     /// A profile's complete settings as an OrcaSlicer .ini: its base preset's
@@ -156,7 +195,7 @@ struct IniImportModifier<P: IniProfile>: ViewModifier {
                     }
                     let profiles = ProfileIni.profiles(P.self, from: text, fileName: url.lastPathComponent)
                     if profiles.isEmpty {
-                        message = "\(url.lastPathComponent) has no \(P.iniSection) settings."
+                        message = ProfileIni.nothingToImport(P.self, text: text, fileName: url.lastPathComponent)
                     } else {
                         add(profiles)
                         message = profiles.count == 1
