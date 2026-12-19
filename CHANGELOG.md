@@ -4,6 +4,7 @@ All notable changes to PalmSlice, harvested from [PROGRESS.md](PROGRESS.md) and 
 
 ## 2026-12-19
 
+- README: removed the "Why Not Cura / Unity" section
 - **Docs brought up to date.** README (features, dependencies, roadmap, U1 first prints), BUILDING (device install and App Store Connect upload steps, patch regeneration incl. `Feature/FullSpectrum`), PROGRESS (2026-11-06 onward, App Review to do), FUTURE_FEATURES, CLAUDE.md (current bridge API), `additional_notes.md` (OrcaSlicer instead of PrusaSlicer), APP_STORE_LISTING (availability: 34 territories; review status)
 - Build 1.0 (15) to App Store Connect
 - **Pinch to zoom no longer moves the model.** A model drag (or a gizmo rotate/scale, modifier or wipe-tower drag) used to keep going when a second finger landed, and it turned the camera gestures off, so a pinch that started on the model moved it instead of zooming. Two fingers down at once now never start a drag. A second finger landing mid-drag puts back what the drag moved, and the two fingers then zoom and slide the view. A finger and the Pencil can no longer drag at the same time

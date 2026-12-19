@@ -54,14 +54,6 @@ Real-world print testing is ongoing. G-code produced by PalmSlice has been slice
 This list will grow as more printers are tried. If you print successfully (or unsuccessfully) on
 a printer not listed here, please open an issue with the printer model and outcome.
 
-## Why Not Cura / Unity
-
-**Cura (CuraEngine):** architected as a CLI process communicating over a socket — not embeddable. iOS prohibits spawning child processes and loading dynamic libraries at runtime.
-
-**Unity:** adds 100 MB+ runtime overhead and conflicts with iOS's prohibition on dynamic code loading. SwiftUI + SceneKit achieves the same 3D viewing with zero overhead.
-
-**libslic3r:** actual embeddable C++ library, not a CLI. Statically linkable. On A-series chips, slicing a simple model takes under a second.
-
 ## Roadmap
 
 - [x] Build chain (all deps + libslic3r cross-compiled for iOS Simulator and device)
