@@ -22,9 +22,9 @@ AirDrop the file to the device (or download it to Files), then import it from
 the matching picker. The files also load in desktop OrcaSlicer
 (File → Import → Import Configs).
 
-- **eSUN PLA-LW**: foaming lightweight PLA. 240 °C on every layer, 0.5 flow
-  multiplier, near-zero retraction, fan 0–50 % only on fast layers. Calibrate
-  the multiplier by weighing a test part, on each printer.
+- **eSUN PLA-LW**: foaming lightweight PLA. 240 °C (230 °C on the U1) on
+  every layer, 0.5 flow multiplier, near-zero retraction, fan 0–50 % only on
+  fast layers. Calibrate the multiplier by weighing a test part, on each printer.
 - **Lightweight LW-PLA**: 2 walls, thin shells, 10 % gyroid, first layer at
   print speed.
 - **3DLabPrint RC Plane**: one wall, no shells or infill, Even/Odd slicing and
@@ -38,7 +38,21 @@ defaults are much faster than the S1's, so the U1 qualities also set the speeds
 the S1 files left to the preset: gap fill 30, support 40, bridge 25 mm/s (the
 S1 preset's values). LW-PLA foams by how much plastic goes through the nozzle,
 so it needs steady speeds. Everything else (accelerations, line widths, prime
-tower, brim) is the U1's own. Not yet print-tested on a U1.
+tower, brim) is the U1's own.
+
+After a first U1 print strung between parts, the U1 files were brought closer
+to 3DLabPrint's own LW-PLA settings (3dlabprint.com/faq/prusaslicer and
+/faq/materials-for-3d-printing-planes):
+
+- Material: 230 °C instead of 240 °C ("the higher the temperature, the more it
+  foams", so it oozes more on travel), 0.04 mm extra length on restart after
+  each travel, no retract on layer change, bed 56 °C.
+- RC Plane: travel at the U1's 500 mm/s instead of 150 (travel is the one thing
+  3DLabPrint says to speed up: less time to ooze), bridge flow 0.8 with thick
+  bridges.
+
+3DLabPrint print LW-PLA with retraction off and expect some stringing, which
+they trim with a knife or sand off: it can be reduced, not removed.
 
 `app/PalmSliceTests/ExtraProfilesTests.swift` checks that each file still
 imports with its settings intact.

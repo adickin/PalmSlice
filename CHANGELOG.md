@@ -2,6 +2,10 @@
 
 All notable changes to PalmSlice, harvested from [PROGRESS.md](PROGRESS.md) and commit history. Dates reflect when a feature was completed, not necessarily committed. Entries are grouped by date, most recent first.
 
+## 2026-12-18
+
+- **Snapmaker U1 LW-PLA profiles: less stringing.** After a first U1 print strung between parts, the U1 files follow 3DLabPrint's LW-PLA settings more closely: eSUN PLA-LW at 230 °C (was 240), 0.04 mm extra length on restart, no retract on layer change, bed 56 °C; RC Plane travels at 500 mm/s (was 150), bridge flow 0.8 with thick bridges. Ender-3 S1 files unchanged
+
 ## 2026-12-17
 
 - **Import .ini refuses a file of the wrong type.** A material `.ini` imported from the Quality picker (or a quality from the Material picker) used to add an empty profile named after the file, with nothing of the file's settings. It's now refused with a message naming the right picker, e.g. "… is a material, not a quality. Import it from the Material picker."

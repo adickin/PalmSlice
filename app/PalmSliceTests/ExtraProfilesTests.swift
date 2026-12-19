@@ -17,8 +17,10 @@ final class ExtraProfilesTests: XCTestCase {
             let f = try file(printer, "eSUN PLA-LW (Lightweight)")
             let m = try XCTUnwrap(ProfileIni.profiles(MaterialProfile.self, from: f.text, fileName: f.name).first)
             XCTAssertEqual(m.name, "eSUN PLA-LW (Lightweight)", printer)
-            XCTAssertEqual(m.otherLayersTemp, 240, printer)
-            XCTAssertEqual(m.firstLayerTemp, 240, printer)
+            // 230 °C on the U1, as 3DLabPrint prints LW-PLA (less foaming while travelling).
+            let temp = printer == "Snapmaker U1" ? 230 : 240
+            XCTAssertEqual(m.otherLayersTemp, temp, printer)
+            XCTAssertEqual(m.firstLayerTemp, temp, printer)
             XCTAssertEqual(m.extrusionMultiplier, 0.5, accuracy: 1e-6, printer)
             XCTAssertEqual(m.retractionLength, 0.01, accuracy: 1e-6, printer)
             XCTAssertEqual(m.maxFanSpeed, 50, printer)
@@ -44,16 +46,35 @@ final class ExtraProfilesTests: XCTestCase {
     }
 
     // The U1 files keep the U1's own machine-dependent defaults, but every
-    // speed stays slow enough for steady LW-PLA foaming.
+    // printing speed stays slow enough for steady LW-PLA foaming.
     func testU1QualitiesAreU1BasedAndSlow() throws {
         for name in ["Lightweight LW-PLA (0.2 mm)", "3DLabPrint RC Plane (LW-PLA 0.3 mm)"] {
             let s = SettingsText.parse(try file("Snapmaker U1", name).text)
             XCTAssertEqual(s["default_acceleration"], "10000", name)
-            for key in ["gap_infill_speed", "support_speed", "bridge_speed", "travel_speed"] {
+            for key in ["gap_infill_speed", "support_speed", "bridge_speed"] {
                 let v = try XCTUnwrap(s[key].flatMap(Double.init), "\(name) \(key)")
                 XCTAssertLessThanOrEqual(v, 150, "\(name) \(key)")
             }
         }
+    }
+
+    // The U1 versions follow 3DLabPrint's LW-PLA guidance on stringing:
+    // fast travel, a small restart after travel, no retract on layer change.
+    func testU1FollowsThreeDLabPrintLWGuidance() throws {
+        let mf = try file("Snapmaker U1", "eSUN PLA-LW (Lightweight)")
+        let m = try XCTUnwrap(ProfileIni.profiles(MaterialProfile.self, from: mf.text, fileName: mf.name).first)
+        let ms = m.slicerSettings()
+        XCTAssertEqual(ms["filament_retract_restart_extra"], "0.04")
+        XCTAssertEqual(ms["filament_retract_when_changing_layer"], "0")
+        XCTAssertEqual(ms["hot_plate_temp"], "56")
+        XCTAssertEqual(ms["hot_plate_temp_initial_layer"], "56")
+
+        let rf = try file("Snapmaker U1", "3DLabPrint RC Plane (LW-PLA 0.3 mm)")
+        let r = try XCTUnwrap(ProfileIni.profiles(SliceProfile.self, from: rf.text, fileName: rf.name).first)
+        let rs = r.slicerSettings()
+        XCTAssertEqual(rs["travel_speed"], "500")
+        XCTAssertEqual(rs["bridge_flow"], "0.8")
+        XCTAssertEqual(rs["thick_bridges"], "1")
     }
 
     // A file imported in the wrong picker is refused, with a message naming
