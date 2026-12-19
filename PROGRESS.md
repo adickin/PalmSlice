@@ -6,17 +6,27 @@ Outstanding work only. Feature ideas and longer-term plans are in
 `FUTURE_FEATURES.md`; finished items move to Completed below.
 
 ### App Store Release
-- [ ] **App Store screenshots** — required size 6.9"; suggested shot list in `APP_STORE_LISTING.md`
-- [ ] **Broaden real-device test coverage** — currently validated on iPhone 14 Pro → Ender 3 S1 with real prints; try more STL geometries/sizes to rule out crashes/memory pressure on larger meshes
+- [ ] **Resolve App Review** — version 1.0 (submitted 2026-11-16) was rejected and shows Unresolved Issues; answer the reviewer in App Store Connect (a demo video may be needed: none is attached to the review details yet), then resubmit with the latest build (1.0 (15) uploaded 2026-12-19)
+- [ ] **Broaden real-device test coverage** — validated on iPhone 14 Pro → Ender 3 S1 and Snapmaker U1 with real prints; try more geometries/sizes to rule out crashes/memory pressure on larger meshes
 
 ### Multi-tool / Snapmaker U1 / ColorMix (`Plans/u1_colormix.md`)
-- [ ] **Spikes 0.2–0.4 on a real U1** — Moonraker upload, a single-colour print with the ported profile, what the touchscreen reads from the file; then mark the U1 tested
-- [ ] **Desktop G-code diff for spike 0.1** — slice `app/PalmSliceTests/Fixtures/colormix.3mf` with desktop PrusaSlicer 2.9.6 and compare with `slicer_reference_slice_3mf`
+- [ ] **Spikes 0.2–0.4 on a real U1** — first single-colour prints are done (LW-PLA, 2026-12-18, which led to the U1 LW-PLA profile changes); still to confirm: Moonraker upload, what the touchscreen reads from the file, a multi-colour print; then mark the U1 verified (`BuiltInProfiles.swift`)
+- [ ] **Desktop G-code diff for spike 0.1** — slice `app/PalmSliceTests/Fixtures/colormix.3mf` with desktop PrusaSlicer 2.9.6 (whose Full Spectrum code ColorMix ports) and compare with `slicer_reference_slice_3mf`
 - [ ] **Painting performance on hardware** — strokes on a 200k-triangle model on an iPhone 14 Pro (plan §4.1 target); painting itself now works on the iPhone 14 Pro, but only small models have been tried
 - [ ] **Colour by mix in the preview** (plan §3.5) — the G-code only has physical tools
 - [ ] **Remap / warn on paint for tools a smaller printer lacks** (plan §4.3) — such tools print with T1 today (Parts & Tools warns)
 
 ## Completed
+
+### Viewer gestures, profile import, U1 extra profiles (2026-12-17 – 12-19)
+- [x] **Pinch / two-finger gestures never move the model** — two fingers down never start a drag; a second finger mid-drag undoes it and zooms / slides the view; finger and Pencil can't drag at once
+- [x] **Import .ini refuses the wrong profile type** (a material from the Quality picker, and the reverse)
+- [x] **Snapmaker U1 versions of the LW-PLA extra profiles**, retuned after a first U1 print strung (`extra-profiles/Snapmaker U1/`)
+- [x] Build 1.0 (15) uploaded; App Store availability limited to the US, Canada, Australia, the EU, the UK, Norway, Switzerland and Iceland (34 territories)
+
+### Painting fills, thumbnails (2026-11-22 – 11-25)
+- [x] **Fill edge angle** slider and **Any Edge / Raised Text / Engraved Text** stop modes for Fill and Smart Fill; Fill no longer floods the whole object
+- [x] G-code thumbnails show colour painting
 
 ### Projects, folders and the printer library (2026-11-20)
 
@@ -26,6 +36,17 @@ Outstanding work only. Feature ideas and longer-term plans are in
 - [x] Files app folder holds only `Projects/` and `Models/`; profile stores moved to Application Support
 - [x] In-app Projects browser: folders, projects (`.palmslice` setup: printer, quality, per-tool materials as copies), rename/delete/share, load models onto the plate
 - [x] Export → Save to PalmSlice (open project by default), optional plate .3mf (off by default), Replace / Keep Both
+
+### OrcaSlicer engine and what followed (2026-11-06 – 11-15)
+- [x] **Slicing engine moved from PrusaSlicer 2.9.6 to OrcaSlicer 2.4.2** — OrcaSlicer vendor profiles (~1,000 printers) as the base of every slice; profiles migrated to OrcaSlicer setting names; PrusaSlicer `.ini` / 3MF still read via a key translation. The PrusaSlicer-era sections below describe the old backend
+- [x] **Per-printer defaults from OrcaSlicer** — the quality / material lists are the printer's own presets; your profiles store only what you change
+- [x] **Duplicate / Fill Plate**, **Filament Use & Cost** (price per kg, cost per hour)
+- [x] **ColorMix back** on OrcaSlicer (Full Spectrum port) and **sub-layer mixing** for blends; full-plate slicing crash fixed (instances, increased memory limit)
+- [x] **Modifiers** (box / cylinder / sphere) added in the app; models with modifiers no longer print off their spot
+- [x] **Drag a model with a finger**; models always sit on the bed (no Z move)
+- [x] **Support filament pickers** for multi-tool printers; shaded layer preview; slice panel capped at 75% of the screen; whole bed in view on a phone
+- [x] Bug audit (2026-11-14): Bambu G-code preview tags, arcs, CRLF files, profile-file backups, double-slice and cancel races, performance passes
+- [x] **App Store screenshots and listing** for the OrcaSlicer build (`images/appstore/`, `APP_STORE_LISTING.md`); builds 1.0 (4)–(14) to TestFlight; 1.0 submitted for review 2026-11-16
 
 ### Support and seam painting, part settings, auto-orient (2026-11-01)
 - [x] **Support and seam painting** — Colour / Supports / Seam in paint mode: enforce, block, erase, with brush and fills; saved in the native 3MF (`supported_facets`, `seam_facets`) and read back on import; Paint is offered on single-tool printers too (`PaintingTests`)
@@ -54,7 +75,7 @@ Outstanding work only. Feature ideas and longer-term plans are in
 - [x] **Painting** with tools and mixes (brush, smart fill, fill, erase, undo); desktop paint shown on import
 - [x] **PrusaSlicer project export** (.3mf) — round trip checked against PrusaSlicer's own slicing path
 
-### Profiles on PrusaSlicer presets (2026-10-22)
+### Profiles on PrusaSlicer presets (2026-10-22, replaced by OrcaSlicer presets 2026-11-06)
 - [x] **PrusaSlicer vendor presets as the base of every slice** — 32 vendor bundles shipped (`PrusaSlicerProfiles/vendor`, build step 21), loaded with libslic3r's `PresetBundle`; printer preset + print preset + filament preset, then PalmSlice profiles. `PresetDriftTests` fails if a setting PalmSlice doesn't control differs from the vendor preset
 - [x] **Lossless profile ↔ PrusaSlicer settings conversion** (`ProfileSettings.swift`): typed fields + `extraSettings`; imported print / filament / printer presets slice to byte-identical G-code
 - [x] **One settings path** (`SliceSetup` → `slicer_apply_settings`, validated by libslic3r)
@@ -158,10 +179,10 @@ Plan: `Plans/slicing_profiles.md`
 - [x] nlohmann/json — header-only JSON
 - [x] NanoSVG — header-only SVG (fltk fork)
 - [x] NLopt 2.5.0 — header-only for compilation (SLA only, not called in FDM path)
-- [x] libslic3r — PrusaSlicer core, cross-compiled for arm64-apple-ios-simulator
+- [x] libslic3r — PrusaSlicer core, cross-compiled for arm64-apple-ios-simulator (OrcaSlicer's since 2026-11-06, with Eigen 5, NLopt, libnoise, draco, libjpeg-turbo from `13b_orca_deps.sh`; LibBGCode / heatshrink no longer used)
 - [x] XCFramework packaging of libslic3r.a
 
-### PrusaSlicer Patches
+### PrusaSlicer Patches (PrusaSlicer backend, replaced by `patches/orcaslicer_ios.patch` 2026-11-06)
 - [x] `SLIC3R_IOS` cmake option added to root CMakeLists
 - [x] CURL, OpenGL, GLEW, NLopt, OpenVDB gated behind `SLIC3R_IOS`
 - [x] Z3 / libseqarrange excluded from build (sequential arrange is GUI-only)
@@ -204,7 +225,7 @@ Plan: `Plans/slicing_profiles.md`
 - [x] **Build number bumped to 2** — `CFBundleVersion: "2"` in `project.yml` (1.0 (1) already uploaded)
 - [x] **App Store listing copy drafted** — `APP_STORE_LISTING.md` (name, subtitle, description, keywords, category, age rating, review notes). Screenshots still need to be captured manually
 - [x] **Upload build 1.0 (2)** — archived and uploaded via `xcodebuild -exportArchive` (`method: app-store-connect`, `destination: upload`) on 2026-10-14; includes the export sheet and OctoPrint upload. `CFBundleVersion` bumped to `"3"` for the next upload (iPad UI + Apple Pencil)
-- [x] **Upload build 1.0 (3)** — uploaded 2026-11-06 (multi-tool, U1, ColorMix, painting incl. supports/seam, part settings, auto-orient, background slicing). The API key route failed (an App Manager key can't cloud-sign; needs an Admin key or a local distribution certificate), so it went through the Xcode account. `CFBundleVersion` bumped to `"4"` for the next upload
+- [x] **Upload build 1.0 (3)** — uploaded 2026-11-06 (multi-tool, U1, ColorMix, painting incl. supports/seam, part settings, auto-orient, background slicing). The API key route failed (an App Manager key can't cloud-sign; needs an Admin key or a local distribution certificate), so it went through the Xcode account. `CFBundleVersion` bumped to `"4"` for the next upload. Later builds (4–15) used the App Store Connect API key route (see BUILDING.md "Upload to App Store Connect")
 - [x] **basic automated tests** — new `PalmSliceTests` XCTest target (hosted by `PalmSlice`, auto-attached by xcodegen); initially 15 tests (since grown to cover presets, 3MF import, file settings and per-printer slicing) covering profile Codable round-trips, built-in profile sanity, bridge-int enum uniqueness, and `GCodeParser` layer/extrusion-type parsing — all passing on `iphonesimulator`
 
 ### Model Manipulation (Plan: `Plans/model_manipulation.md`)

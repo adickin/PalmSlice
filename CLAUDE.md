@@ -6,7 +6,7 @@ Guidelines and context for AI-assisted development on this project.
 
 iOS on-device 3D printing slicer. Embeds libslic3r (OrcaSlicer's C++ core) as a static library, wrapped by a thin C bridge, consumed by a SwiftUI app. No cloud, no network, all slicing runs on-device.
 
-This project is entirely AI-written. See README.md for the app overview, BUILDING.md for build instructions, PROGRESS.md for feature status, and CHANGELOG.md for change history.
+This project is entirely AI-written. See README.md for the app overview, BUILDING.md for build, device-install and App Store upload instructions, PROGRESS.md for feature status, FUTURE_FEATURES.md for what's next, CHANGELOG.md for change history, APP_STORE_LISTING.md for the store listing, and additional_notes.md for extra build reference.
 
 ## Key Paths
 
@@ -32,15 +32,21 @@ This project is entirely AI-written. See README.md for the app overview, BUILDIN
 
 The only interface between Swift and C++. Swift cannot call C++ directly.
 
-Key API:
+Core of the API (the header has ~100 functions: import, painting, mixes, presets, modifiers, stats):
 ```c
-SlicerHandle slicer_create();
+SlicerHandle slicer_create(void);
 void         slicer_destroy(SlicerHandle);
-int          slicer_load_stl(SlicerHandle, const char* path);
-int          slicer_slice(SlicerHandle, float layer_height, int infill_percent);
+int          slicer_presets_load(const char* profiles_dir);       // OrcaSlicer vendor presets
+int          slicer_import_model_file(SlicerHandle, const char* path, const char* out_dir);
+int          slicer_add_model_object(SlicerHandle, const char* path, int keep_volume_settings);
+int          slicer_apply_preset(SlicerHandle, int type, const char* name);
+int          slicer_apply_settings(SlicerHandle, const char* ini_text);  // profiles go through here
+int          slicer_slice_with_progress(SlicerHandle, ...);
 int          slicer_export_gcode(SlicerHandle, const char* output_path);
+const char*  slicer_print_stats(SlicerHandle);                     // JSON
 const char*  slicer_last_error(SlicerHandle);
 ```
+Settings use OrcaSlicer key names (PrusaSlicer names are translated in libslic3r's `handle_legacy`).
 
 When adding new slicing features (supports, brim, printer profiles, etc.), add parameters or new functions here first — don't reach into libslic3r types from Swift.
 

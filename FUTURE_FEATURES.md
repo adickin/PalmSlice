@@ -42,7 +42,8 @@ scoping — accent only, or also the 3D view's background and bed colours?
 
 - **Editable settings from a file** — a 3MF's own part settings are still
   on/off only (Part Settings, 2026-11-01, go on top of them); editing them in
-  place, and adding modifier meshes in the app, are open.
+  place is open. (Adding box / cylinder / sphere modifiers in the app is done,
+  2026-11-13; arbitrary modifier meshes from a file are not.)
 
 ## Model Manipulation
 
@@ -68,11 +69,13 @@ Full plan: `Plans/model_manipulation.md`. Remaining phases:
 ## Infrastructure
 
 - **iCloud Drive sync** for profiles and recent files.
-- **Broader TestFlight distribution** — currently uploaded for internal
-  testing (see `PROGRESS.md`); expanding to an external tester group is
+- **Broader TestFlight distribution** — builds are uploaded for internal
+  testing (up to 1.0 (15), see `PROGRESS.md`); an external tester group is
   still open.
 
 ## Release / Testing
 
-- **Verify untested printer profiles on real hardware** — 12 of 13 built-ins
-  are unverified; promote each to Verified only after a real print.
+- **Verify more printers on real hardware** — the picker offers OrcaSlicer's
+  whole library (~1,000 printers), all untested except the Creality Ender-3 S1
+  (the Snapmaker U1 has had first prints, see `PROGRESS.md`). Mark a printer
+  verified in `BuiltInProfiles.swift` only after a real print.

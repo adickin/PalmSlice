@@ -1,6 +1,6 @@
 # Additional Notes — PalmSlice
 
-Reference material removed from CLAUDE.md for brevity. Last reviewed 2026-10-24 (PrusaSlicer 2.9.6).
+Reference material removed from CLAUDE.md for brevity. Last reviewed 2026-12-19 (OrcaSlicer 2.4.2).
 
 ## Additional Key Paths
 
@@ -9,26 +9,16 @@ Reference material removed from CLAUDE.md for brevity. Last reviewed 2026-10-24 
 | `~/ios-sources/` | All cloned source repos |
 | `~/ios-toolchain/ios.toolchain.cmake` | leetal/ios-cmake toolchain |
 
-## PrusaSlicer Modifications
+## OrcaSlicer Modifications
 
-We patch the PrusaSlicer source tree directly. All changes are gated on the `SLIC3R_IOS` cmake option so the upstream desktop build is unaffected.
+All changes to the OrcaSlicer tree are in `patches/orcaslicer_ios.patch` (applied by `scripts/13_orcaslicer.sh`), gated on the `SLIC3R_IOS` cmake option. BUILDING.md "OrcaSlicer Modifications" lists them and how to regenerate the patch. Files the patch adds (untracked in the Orca tree, so `git add -N` them before `git diff`):
+- `src/libslic3r/PrusaSettingsImport.cpp/.hpp` — PrusaSlicer → OrcaSlicer setting names
+- `src/libslic3r/iOS_gui_shims.cpp` — nanosvg implementation, `RGB2HSV`
+- `src/libslic3r/Feature/FullSpectrum/` — ColorMix (ported from PrusaSlicer 2.9.6)
 
-**Files modified:**
-- `~/ios-sources/PrusaSlicer/CMakeLists.txt` — added `SLIC3R_IOS` option; gated CURL, OpenGL/GLEW, NLopt, OpenVDB
-- `~/ios-sources/PrusaSlicer/src/CMakeLists.txt` — gated `libseqarrange` add_subdirectory and PrusaSlicer install block
-- `~/ios-sources/PrusaSlicer/src/libslic3r/CMakeLists.txt` — excluded JPEG; swapped stub source files; gated libseqarrange link
-- `~/ios-sources/PrusaSlicer/src/sla-time-estimates/CMakeLists.txt` — skips the `sla_time_estimate_app` executable on iOS
+`src/libslic3r/ios_shims/` (the CommonCrypto `md5.h`) comes from `patches/orca/ios_shims/` and is left out of the patch.
 
-The changes live in `patches/prusaslicer_ios.patch` and are applied by step 02; see BUILDING.md "Updating PrusaSlicer".
-
-**Stub files added to PrusaSlicer source:**
-- `src/libslic3r/ArrangeHelper_ios_stub.cpp` — replaces ArrangeHelper.cpp; `check_seq_conflict` returns nullopt
-- `src/libslic3r/GCode/Thumbnails_ios_stub.cpp` — replaces Thumbnails.cpp; compress_thumbnail returns empty buffer
-
-**Stub headers in sysroot** (`~/ios-sysroot-sim/include/`):
-- `libseqarrange/seq_interface.hpp` — Sequential types as forward-declared pointers, no Z3
-- `nlopt.h` — from NLopt 2.5.0 source (header only; SLA code compiles but is never called in FDM path)
-- `nanosvg/nanosvg.h` — from fltk/nanosvg fork
+The PrusaSlicer backend (before 2026-11-06) is on the `PrusaSlicerVersion` branch, with its own patch and stubs.
 
 ## Adding a New Dependency
 
@@ -50,11 +40,11 @@ The changes live in `patches/prusaslicer_ios.patch` and are applied by step 02; 
 
 ## libslic3r API Notes
 
-Check the actual commit: `cd ~/ios-sources/PrusaSlicer && git log --oneline -1`
+Check the actual tag: `git -C ~/ios-sources/OrcaSlicer describe --tags` (should match `ORCA_TAG` in `scripts/common.sh`).
 
-Key call sites in `slicer_bridge.cpp` to watch when updating PrusaSlicer:
-- `Slic3r::load_stl(path, &model, nullptr)` — returns bool (STL only; 3MF/OBJ/AMF go through the format loaders in `slicer_import_model_file`)
-- `print.apply(model, std::move(config))` — takes model + moved config
-- `print.process()` — blocks; progress comes from `print.set_status_callback`
+Key call sites in `slicer_bridge.cpp` to watch when updating OrcaSlicer:
+- `Slic3r::load_stl(path, &model, nullptr)` — returns bool (STL only; other formats go through the format loaders in `slicer_import_model_file`)
+- `print.apply(model, config)` and `print.process()` — blocks; progress comes from `print.set_status_callback`
 - `PresetBundle` — loads the vendor profiles (`slicer_presets_load`)
-- `print.export_gcode(path, nullptr, nullptr)` — third arg is thumbnail callback
+- `print.export_gcode(path, &result, thumbnail_cb)` — fills a `GCodeProcessorResult` (path conflicts, stats); the callback renders thumbnails
+- `Print::m_isBBLPrinter` / plate origin — must be set (the GUI normally does), see the patch

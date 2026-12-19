@@ -4,7 +4,7 @@ Build instructions for compiling the dependency chain and running the app in Xco
 
 ## Prerequisites
 
-- macOS with Xcode 16+ installed (not just CLI tools — full Xcode)
+- macOS with full Xcode installed (not just CLI tools). The project's minimum is Xcode 16 / iOS 16, but current builds use Xcode 26 (iOS 26.5 SDK); background slicing uses iOS 26 APIs where available. App Store Connect requires the iOS 27 SDK from April 2027
 - Apple Silicon Mac recommended (builds target `SIMULATORARM64` by default)
 - Homebrew
 
@@ -80,6 +80,40 @@ open PalmSlice.xcodeproj
 
 Select the **iPhone simulator** target, hit **⌘R**. The app builds and runs in the simulator.
 
+## Run on a Device
+
+The device engine is built separately: `./build_device.sh` (or `./build_device.sh --only 15` after a libslic3r change), then `PLATFORM=OS64 bash scripts/11_xcframework.sh` so the XCFramework has both slices. Then build a signed Release app and install it:
+
+```bash
+cd app
+xcodebuild -project PalmSlice.xcodeproj -scheme PalmSlice -configuration Release \
+  -destination 'generic/platform=iOS' -derivedDataPath build/DeviceRelease \
+  -allowProvisioningUpdates <API key flags, see below> build
+xcrun devicectl list devices                     # find the device id
+xcrun devicectl device install app --device <id> \
+  build/DeviceRelease/Build/Products/Release-iphoneos/PalmSlice.app
+```
+
+The install fails with `kAMDMobileImageMounterDeviceLocked` if the phone is locked: unlock it and retry. A "Connection reset by peer" usually works on a plain retry.
+
+## Upload to App Store Connect
+
+1. Bump `CFBundleVersion` in `app/project.yml` (each upload needs a new build number; a repeat is refused as "Redundant Binary Upload") and run `xcodegen`.
+2. Archive and upload with an App Store Connect API key (Xcode's account sign-in isn't needed):
+
+```bash
+KEY="-authenticationKeyPath ~/.appstoreconnect/private_keys/AuthKey_<KEYID>.p8 \
+     -authenticationKeyID <KEYID> -authenticationKeyIssuerID <ISSUER>"
+xcodebuild -project PalmSlice.xcodeproj -scheme PalmSlice -configuration Release \
+  -destination 'generic/platform=iOS' -archivePath /tmp/PalmSlice.xcarchive \
+  -allowProvisioningUpdates $KEY archive
+xcodebuild -exportArchive -archivePath /tmp/PalmSlice.xcarchive \
+  -exportOptionsPlist ExportOptions.plist -exportPath /tmp/export \
+  -allowProvisioningUpdates $KEY
+```
+
+`ExportOptions.plist` (not committed): `method` = `app-store-connect`, `destination` = `upload`, `teamID` = your team. The same key flags are needed on device `build` commands. Listing copy, review notes and screenshots are in [APP_STORE_LISTING.md](APP_STORE_LISTING.md).
+
 ## OrcaSlicer Modifications
 
 libslic3r is built from the OrcaSlicer source tree, pinned to the release tag `ORCA_TAG` in `scripts/common.sh` (currently **v2.4.2**). `patches/orcaslicer_ios.patch` (applied by step 2) holds every change; `patches/orca/ios_shims/openssl/md5.h` maps the MD5 calls onto CommonCrypto instead of building OpenSSL.
@@ -105,7 +139,7 @@ Added to `CMakeLists.txt` and `src/libslic3r/CMakeLists.txt`. When `ON`:
 ### Updating OrcaSlicer
 
 1. Set `ORCA_TAG` in `scripts/common.sh`, then `git -C ~/ios-sources/OrcaSlicer fetch --depth=1 origin tag <tag> && git -C ~/ios-sources/OrcaSlicer checkout -- . && git -C ~/ios-sources/OrcaSlicer clean -fd src && git -C ~/ios-sources/OrcaSlicer checkout <tag>`.
-2. `git -C ~/ios-sources/OrcaSlicer apply --reject < patches/orcaslicer_ios.patch`, fix any `.rej` hunks, then regenerate the patch from the Orca tree: `rm -rf src/libslic3r/ios_shims && git add -N src/libslic3r/iOS_gui_shims.cpp src/libslic3r/PrusaSettingsImport.* && git diff > <repo>/patches/orcaslicer_ios.patch && git reset`, and re-run step 2 to restore the shims.
+2. `git -C ~/ios-sources/OrcaSlicer apply --reject < patches/orcaslicer_ios.patch`, fix any `.rej` hunks, then regenerate the patch from the Orca tree: `rm -rf src/libslic3r/ios_shims && git add -N src/libslic3r/iOS_gui_shims.cpp src/libslic3r/PrusaSettingsImport.* src/libslic3r/Feature/FullSpectrum && git diff > <repo>/patches/orcaslicer_ios.patch && git reset`, and re-run step 2 to restore the shims.
 3. Compare `deps/` recipes with `13b_orca_deps.sh` and new libraries linked by `src/libslic3r/CMakeLists.txt` with `OTHER_LDFLAGS` in `app/project.yml`.
 4. Delete the `orca/lib/libslic3r.a` sentinel in both sysroots, run step 15 for simulator and device (`PLATFORM=OS64`), then steps 16 and 17, `xcodegen`, and the test suite.
 5. Vendor presets get renamed upstream now and then. `PrinterProfileSliceTests` fails if a built-in printer's `systemPreset` (`BuiltInProfiles.systemPresetNames`) no longer exists.
@@ -132,7 +166,11 @@ Added to `CMakeLists.txt` and `src/libslic3r/CMakeLists.txt`. When `ON`:
 PalmSlice/
 ├── README.md
 ├── BUILDING.md
-├── CHANGELOG.md
+├── CHANGELOG.md, PROGRESS.md, FUTURE_FEATURES.md
+├── APP_STORE_LISTING.md, PRIVACY.md
+├── Plans/                            ← design notes for each feature area
+├── extra-profiles/                   ← optional per-printer .ini profiles to import
+├── images/appstore/                  ← App Store screenshots
 ├── build.sh                          ← master build entry point (steps 0–17, simulator)
 ├── build_device.sh                   ← mirrors build.sh for PLATFORM=OS64 (device)
 ├── patches/

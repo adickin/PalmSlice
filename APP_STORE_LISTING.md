@@ -81,6 +81,19 @@ slicer,3d printing,gcode,stl,3mf,orcaslicer,bambu,creality,prusa,klipper,octopri
 
 First release.
 
+## Availability
+
+Set in App Store Connect → Pricing and Availability (2026-12-19): the US,
+Canada, Australia, the 27 EU countries, the UK, Norway, Switzerland and Iceland
+(34 territories). "Make available in new territories" is still on; turn it off
+in the web UI if new territories shouldn't be added automatically.
+
+## Review Status
+
+Version 1.0 was submitted 2026-11-16 and rejected (Unresolved Issues). The
+reviewer's message is only in App Store Connect's App Review section (the API
+doesn't expose it). Latest uploaded build: 1.0 (15).
+
 ## Age Rating
 
 Answer "None" to every content question (no objectionable content, no user-generated content shared with others, no unrestricted web access, no purchases). Expected rating: **4+**.
