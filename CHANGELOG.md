@@ -2,6 +2,10 @@
 
 All notable changes to PalmSlice, harvested from [PROGRESS.md](PROGRESS.md) and commit history. Dates reflect when a feature was completed, not necessarily committed. Entries are grouped by date, most recent first.
 
+## 2026-12-19
+
+- **Pinch to zoom no longer moves the model.** A model drag (or a gizmo rotate/scale, modifier or wipe-tower drag) used to keep going when a second finger landed, and it turned the camera gestures off, so a pinch that started on the model moved it instead of zooming. Two fingers down at once now never start a drag. A second finger landing mid-drag puts back what the drag moved, and the two fingers then zoom and slide the view. A finger and the Pencil can no longer drag at the same time
+
 ## 2026-12-18
 
 - **Snapmaker U1 LW-PLA profiles: less stringing.** After a first U1 print strung between parts, the U1 files follow 3DLabPrint's LW-PLA settings more closely: eSUN PLA-LW at 230 °C (was 240), 0.04 mm extra length on restart, no retract on layer change, bed 56 °C; RC Plane travels at 500 mm/s (was 150), bridge flow 0.8 with thick bridges. Ender-3 S1 files unchanged

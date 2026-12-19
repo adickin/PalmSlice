@@ -924,6 +924,12 @@ final class Coordinator: NSObject, UIGestureRecognizerDelegate, UIPencilInteract
     var bedDragPlaneY:      Float? = nil
     var bedDragAnchor:      SIMD3<Float> = .zero
     var bedDragStart:       ModelTransform = .identity
+    /// The edited modifier when a gizmo drag of it began (to put it back if cancelled).
+    var dragStartModifier:  ModelModifier?
+    /// A second finger landed mid-drag: the drag was undone and the rest of the
+    /// gesture zooms and slides the view instead.
+    var multiTouchTookOver = false
+    var multiTouchLast:     (centre: CGPoint, spread: CGFloat)?
     // Wipe tower (drawn and dragged on the bed).
     var wipeTower:          WipeTowerFootprint?
     var lastWipeTower:      WipeTowerFootprint?
@@ -1059,11 +1065,17 @@ final class Coordinator: NSObject, UIGestureRecognizerDelegate, UIPencilInteract
     /// Two fingers slide the view, keeping the scene under the fingers.
     @objc func handleTwoFingerPan(_ gesture: UIPanGestureRecognizer) {
         noteTwoFingerEnd(gesture)
-        guard let v = gesture.view as? SCNView, let pov = v.pointOfView else { return }
+        guard let v = gesture.view as? SCNView else { return }
         let t = gesture.translation(in: v)
         if gesture.state == .began { lastOrbit = .zero }
         let d = CGPoint(x: t.x - lastOrbit.x, y: t.y - lastOrbit.y)
         lastOrbit = t
+        slideView(by: d, in: v)
+    }
+
+    /// Slides the view by a screen delta, keeping the scene under the fingers.
+    private func slideView(by d: CGPoint, in v: SCNView) {
+        guard let pov = v.pointOfView else { return }
         let ctrl = v.defaultCameraController
         let distance = simd_distance(pov.simdWorldPosition, SIMD3<Float>(ctrl.target))
         let fov = Float(pov.camera?.fieldOfView ?? 60) * .pi / 180
@@ -1123,8 +1135,52 @@ final class Coordinator: NSObject, UIGestureRecognizerDelegate, UIPencilInteract
 
     // MARK: Pan
 
+    /// Puts back whatever the current drag has moved: a second finger landing
+    /// mid-drag means a pinch or two-finger pan, not a move.
+    private func cancelDrag() {
+        if let start = towerDragStart { onWipeTowerMove?(start) }
+        if let id = selectedModelID {
+            if let modifier = dragStartModifier { activeModifier = modifier; onModifierChange?(id, modifier) }
+            else if bedDragPlaneY != nil || dragAxis != nil { currentTransform = bedDragStart; onTransformChange?(id, bedDragStart) }
+        }
+        dragAxis = nil
+        bedDragPlaneY = nil
+        towerDragStart = nil
+        lastPanLocation = nil
+        dragStartModifier = nil
+        restoreGizmoAxisHighlight()
+    }
+
+    /// After a drag turned into a two-finger gesture, the fingers zoom and slide
+    /// the view (SceneKit's own camera gestures are off for the rest of it).
+    private func twoFingerCamera(_ gesture: UIPanGestureRecognizer, in v: SCNView) {
+        guard gesture.numberOfTouches >= 2 else { multiTouchLast = nil; return }
+        let a = gesture.location(ofTouch: 0, in: v), b = gesture.location(ofTouch: 1, in: v)
+        let centre = CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)
+        let spread = max(hypot(a.x - b.x, a.y - b.y), 1)
+        defer { multiTouchLast = (centre, spread) }
+        guard let last = multiTouchLast else { return }
+        v.defaultCameraController.dolly(by: Float(spread / last.spread - 1) * 2,
+                                        onScreenPoint: centre, viewport: v.bounds.size)
+        slideView(by: CGPoint(x: centre.x - last.centre.x, y: centre.y - last.centre.y), in: v)
+    }
+
     @objc func handleGizmoPan(_ gesture: UIPanGestureRecognizer) {
         guard let scnView = gesture.view as? SCNView else { return }
+
+        if multiTouchTookOver {
+            if gesture.state == .began || gesture.state == .changed {
+                twoFingerCamera(gesture, in: scnView)
+                return
+            }
+        } else if gesture.state == .began || gesture.state == .changed, gesture.numberOfTouches > 1 {
+            cancelDrag()
+            scnView.allowsCameraControl = false   // our two-finger camera only, not both
+            multiTouchTookOver = true
+            multiTouchLast = nil
+            twoFingerCamera(gesture, in: scnView)
+            return
+        }
 
         switch gesture.state {
         case .began:
@@ -1140,6 +1196,8 @@ final class Coordinator: NSObject, UIGestureRecognizerDelegate, UIPencilInteract
                 dragAxis = info.axis
                 dragMode = info.mode
                 lastPanLocation = loc
+                bedDragStart = currentTransform
+                dragStartModifier = activeModifier
                 scnView.allowsCameraControl = false
                 isHoverHighlighting = false
                 setGizmoAxisHighlight(active: info.axis, mode: info.mode)
@@ -1231,11 +1289,14 @@ final class Coordinator: NSObject, UIGestureRecognizerDelegate, UIPencilInteract
             currentTransform = t
             onTransformChange?(id, t)
 
-        case .ended, .cancelled:
+        case .ended, .cancelled, .failed:
             dragAxis = nil
             bedDragPlaneY = nil
             towerDragStart = nil
             lastPanLocation = nil
+            dragStartModifier = nil
+            multiTouchTookOver = false
+            multiTouchLast = nil
             scnView.allowsCameraControl = true
             restoreGizmoAxisHighlight()
             onDragEnded?()
@@ -1278,6 +1339,13 @@ final class Coordinator: NSObject, UIGestureRecognizerDelegate, UIPencilInteract
         guard gr === panGesture || gr === pencilPanGesture else { return true }
         // While painting, touches paint or move the view, never the model or wipe tower.
         guard paintController == nil, let scnView = gr.view as? SCNView else { return false }
+        // Two fingers down before the drag starts: a pinch or two-finger pan, which
+        // SceneKit's camera gestures handle — never a move.
+        if gr.numberOfTouches > 1 { return false }
+        // One drag at a time: a finger landing during a Pencil drag (or the other way
+        // round) must not grab the model too.
+        let other = gr === panGesture ? pencilPanGesture : panGesture
+        if let o = other, o.state == .began || o.state == .changed { return false }
         let hits = scnView.hitTest(gr.location(in: scnView),
                                    options: [.searchMode: SCNHitTestSearchMode.all.rawValue])
         let gizmoVisible = selectedModelID != nil && gizmoContainerNode?.isHidden == false
